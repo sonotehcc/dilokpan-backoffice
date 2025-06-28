@@ -22,9 +22,11 @@ function verifyToken(request: NextRequest) {
 // PUT /api/product-types/[id] - อัปเดตประเภทสินค้า
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+    
     const user = verifyToken(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -91,9 +93,11 @@ export async function PUT(
 // PATCH /api/product-types/[id] - Soft delete/restore ประเภทสินค้า
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+
     const user = verifyToken(request);
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

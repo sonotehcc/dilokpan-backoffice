@@ -24,9 +24,11 @@ function verifyToken(request: NextRequest) {
 // PUT /api/employees/[id] - อัปเดต Employee
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+
     // Verify authentication
     const user = verifyToken(request);
     if (!user) {
@@ -143,9 +145,11 @@ export async function PUT(
 // DELETE /api/employees/[id] - Soft Delete Employee
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+
     // Verify authentication
     const user = verifyToken(request);
     if (!user) {
@@ -215,9 +219,11 @@ export async function DELETE(
 // PATCH /api/employees/[id] - Restore Employee
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+    
     // Verify authentication
     const user = verifyToken(request);
     if (!user) {

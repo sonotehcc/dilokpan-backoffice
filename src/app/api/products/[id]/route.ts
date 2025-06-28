@@ -24,9 +24,11 @@ function verifyToken(request: NextRequest) {
 // GET /api/products/[id] - ดึงข้อมูลสินค้าตาม ID
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+    
     const user = verifyToken(request);
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -83,9 +85,11 @@ export async function GET(
 // PUT /api/products/[id] - อัปเดตสินค้า
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+
     const user = verifyToken(request);
     if (!user || ![Role.SUPER_ADMIN, Role.ADMIN].includes(user.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -268,9 +272,11 @@ export async function PUT(
 // DELETE /api/products/[id] - ลบสินค้า
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const params = await context.params;
+
     const user = verifyToken(request);
     if (!user || ![Role.SUPER_ADMIN, Role.ADMIN].includes(user.role)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

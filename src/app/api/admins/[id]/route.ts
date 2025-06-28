@@ -24,9 +24,12 @@ function verifyToken(request: NextRequest) {
 // PUT /api/admins/[id] - อัปเดต Admin
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Await params to get the actual values
+    const params = await context.params;
+    
     // Verify authentication
     const user = verifyToken(request);
     if (!user) {
@@ -137,9 +140,12 @@ export async function PUT(
 // DELETE /api/admins/[id] - ลบ Admin
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Await params to get the actual values
+    const params = await context.params;
+    
     // Verify authentication
     const user = verifyToken(request);
     if (!user) {
