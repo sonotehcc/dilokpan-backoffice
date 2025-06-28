@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id        Int      @id @default(autoincrement())
+  name      String
+  username  String   @unique
+  password  String
+  role      Role
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // ความสัมพันธ์กับ Department (Admin สามารถเป็นผู้จัดการหลายแผนกได้)
+  managedDepartments Department[]
+
+  @@map("admins")
+}
+
+model Department {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  managerId   Int? // Foreign key ไปยัง Admin (optional)
+  status      Status   @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // ความสัมพันธ์กับ Admin (ผู้จัดการแผนก)
+  manager Admin? @relation(fields: [managerId], references: [id])
+
+  // ความสัมพันธ์กับ Employee (แผนกมีพนักงานหลายคน)
+  employees Employee[]
+
+  @@map("departments")
+}
+
+model Employee {
+  id           Int      @id @default(autoincrement())
+  firstName    String
+  lastName     String
+  nickname     String
+  profileImage String?
+  phone        String?
+  position     String?
+  startDate    DateTime
+  departmentId Int
+  status       Status   @default(ACTIVE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // ความสัมพันธ์กับ Department
+  department Department @relation(fields: [departmentId], references: [id])
+
+  @@map("employees")
+}
+
+// ประเภทสินค้า (ProductType) - ระดับที่ 1
+model ProductType {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  emoji       String?
+  slug        String   @unique
+  image       String?
+  isActive    Boolean  @default(true)
+  isPopular   Boolean  @default(false)
+  isFeatured  Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // ความสัมพันธ์กับ Category
+  categories Category[]
+
+  // ความสัมพันธ์กับ Product (Many-to-Many)
+  products ProductTypeRelation[]
+
+  @@map("product_types")
+}
+
+// หมวดหมู่สินค้า (Category) - ระดับที่ 2
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  emoji       String?
+  slug        String
+  image       String?
+  typeId      Int // Foreign key ไปยัง ProductType
+  isActive    Boolean  @default(true)
+  isPopular   Boolean  @default(false)
+  isFeatured  Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // ความสัมพันธ์กับ ProductType
+  type ProductType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  // ความสัมพันธ์กับ Product (Many-to-Many)
+  products ProductCategoryRelation[]
+
+  @@unique([slug, typeId]) // slug ต้องไม่ซ้ำในแต่ละ type
+  @@map("categories")
+}
+
+// สินค้า (Product)
+model Product {
+  id                 Int      @id @default(autoincrement())
+  code               String   @unique // รหัสสินค้า
+  name               String // ชื่อสินค้า
+  description        String? // คำอธิบายสินค้า
+  price              Decimal  @db.Decimal(10, 2) // ราคาปกติ
+  memberPrice        Decimal? @db.Decimal(10, 2) // ราคาสมาชิก
+  promotionPrice     Decimal? @db.Decimal(10, 2) // ราคาโปรโมชั่น
+  unit               String? // หน่วย เช่น ชิ้น, แพ็ค, กล่อง
+  conditionPromotion String? // เงื่อนไขโปรโมชั่น เช่น "ซื้อ 1 แถม 1", "ลด 50%"
+
+  // รูปภาพสินค้า
+  productImage   String? // รูปสินค้าหลัก (1:1)
+  labelImage     String? // รูปป้ายราคา (16:9)
+  promotionImage String? // รูปป้ายโปรโมชั่น (1:1)
+
+  // SEO
+  slug            String  @unique
+  metaTitle       String?
+  metaDescription String?
+
+  // การจัดเรียง
+  sortOrder Int @default(0)
+
+  isActive Boolean @default(true)
+
+  // วันที่
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // ความสัมพันธ์กับ ProductType (Many-to-Many)
+  types ProductTypeRelation[]
+
+  // ความสัมพันธ์กับ Category (Many-to-Many)
+  categories ProductCategoryRelation[]
+
+  @@map("products")
+}
+
+// ตารางเชื่อม Product กับ ProductType (Many-to-Many)
+model ProductTypeRelation {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  typeId    Int
+  createdAt DateTime @default(now())
+
+  // ความสัมพันธ์
+  product Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type    ProductType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, typeId])
+  @@map("product_type_relations")
+}
+
+// ตารางเชื่อม Product กับ Category (Many-to-Many)
+model ProductCategoryRelation {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  categoryId Int
+  createdAt  DateTime @default(now())
+
+  // ความสัมพันธ์
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, categoryId])
+  @@map("product_category_relations")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+  DELETED
+}
