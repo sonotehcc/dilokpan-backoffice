@@ -196,6 +196,7 @@ export async function POST(request: NextRequest) {
       price,
       memberPrice,
       promotionPrice,
+      conditionPromotion,
       unit,
       productImage,
       labelImage,
@@ -234,10 +235,10 @@ export async function POST(request: NextRequest) {
     // Generate slug from name
     const baseSlug = name
       .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, "")
-      .replace(/\s+/g, "-")
-      .replace(/-+/g, "-")
-      .trim();
+      .replace(/\s+/g, "-") // แปลง space เป็น -
+      .replace(/[^\u0E00-\u0E7Fa-z0-9\-]/g, "") // เก็บเฉพาะตัวอักษรไทย อังกฤษ ตัวเลข และ -
+      .replace(/-+/g, "-") // ลด - ที่ซ้ำกัน
+      .replace(/^-+|-+$/g, ""); // ลบ - ที่ต้นและท้าย
 
     const slug = `${baseSlug}-${Date.now()}`;
 
@@ -252,6 +253,7 @@ export async function POST(request: NextRequest) {
           price: parseFloat(price),
           memberPrice: memberPrice ? parseFloat(memberPrice) : null,
           promotionPrice: promotionPrice ? parseFloat(promotionPrice) : null,
+          conditionPromotion: conditionPromotion || null,
           unit,
           productImage,
           labelImage,

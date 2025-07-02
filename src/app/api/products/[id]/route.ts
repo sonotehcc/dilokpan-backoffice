@@ -111,6 +111,7 @@ export async function PUT(
       price,
       memberPrice,
       promotionPrice,
+      conditionPromotion,
       unit,
       productImage,
       labelImage,
@@ -182,6 +183,9 @@ export async function PUT(
           }),
           ...(promotionPrice !== undefined && {
             promotionPrice: promotionPrice ? parseFloat(promotionPrice) : null,
+          }),
+          ...(conditionPromotion !== undefined && {
+            conditionPromotion: conditionPromotion || null,
           }),
           ...(unit !== undefined && { unit }),
           ...(productImage !== undefined && { productImage }),

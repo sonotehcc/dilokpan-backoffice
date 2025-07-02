@@ -44,6 +44,7 @@ interface Product {
   price: number;
   memberPrice?: number;
   promotionPrice?: number;
+  conditionPromotion?: string;
   unit?: string;
   productImage?: string;
   labelImage?: string;
@@ -421,6 +422,16 @@ export default function SearchPage() {
           width / 2,
           50
         );
+
+        if (product.conditionPromotion) {
+          ctx.fillStyle = "#6b7280";
+          ctx.font = "12px Arial, sans-serif";
+          ctx.fillText(
+            `เงื่อนไข: ${product.conditionPromotion}`,
+            width / 2,
+            85
+          );
+        }
 
         ctx.fillStyle = "#6b7280";
         ctx.font = "14px Arial, sans-serif";
@@ -1256,14 +1267,30 @@ export default function SearchPage() {
                     <div className="pt-3 border-t border-gray-200">
                       {/* Price Info */}
                       <div className="mb-3">
-                        {product.promotionPrice ? (
-                          <>
-                            <div className="flex items-center space-x-2 mb-1">
-                              <span className="text-sm text-gray-500 line-through">
-                                ราคาปกติ: {product.price.toLocaleString()} บาท/
+                        {/* ราคาปกติ */}
+                        <div className="text-xl md:text-2xl font-bold text-gray-800 mb-2">
+                          ราคา: {product.price.toLocaleString()} บาท/
+                          {product.unit || "ชิ้น"}
+                        </div>
+
+                        {/* ราคาสมาชิก (ถ้ามี) */}
+                        {product.memberPrice && (
+                          <div className="text-lg md:text-xl text-blue-600 font-bold mb-2">
+                            ราคาสมาชิก: {product.memberPrice.toLocaleString()}{" "}
+                            บาท/{product.unit || "ชิ้น"}
+                          </div>
+                        )}
+
+                        {/* ราคาโปรโมชั่นและเงื่อนไข (ถ้ามี) */}
+                        {product.promotionPrice && (
+                          <div className="bg-red-50 border border-red-200 rounded-xl p-3 mt-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-red-600 font-bold text-lg md:text-xl">
+                                🏷️ ราคาโปรโมชั่น:{" "}
+                                {product.promotionPrice.toLocaleString()} บาท/
                                 {product.unit || "ชิ้น"}
                               </span>
-                              <span className="bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full font-bold">
+                              <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full font-bold">
                                 ลด{" "}
                                 {Math.round(
                                   ((product.price - product.promotionPrice) /
@@ -1273,23 +1300,13 @@ export default function SearchPage() {
                                 %
                               </span>
                             </div>
-                            <div className="text-xl md:text-2xl font-bold text-green-600">
-                              ราคาโปรโมชั่น:{" "}
-                              {product.promotionPrice.toLocaleString()} บาท/
-                              {product.unit || "ชิ้น"}
-                            </div>
-                          </>
-                        ) : (
-                          <div className="text-xl md:text-2xl">
-                            ราคาปกติ: {product.price.toLocaleString()} บาท/
-                            {product.unit || "ชิ้น"}
-                          </div>
-                        )}
 
-                        {product.memberPrice && (
-                          <div className="text-xl md:text-2xl text-red-600 font-bold mt-1">
-                            ราคาสมาชิก: {product.memberPrice.toLocaleString()}{" "}
-                            บาท/{product.unit || "ชิ้น"}
+                            {/* เงื่อนไขโปรโมชั่น */}
+                            {product.conditionPromotion && (
+                              <div className="text-sm text-red-600 bg-red-100 px-2 py-1 rounded-lg">
+                                📋 เงื่อนไข: {product.conditionPromotion}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

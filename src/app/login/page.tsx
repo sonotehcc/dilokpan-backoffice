@@ -85,7 +85,7 @@ export default function AdminLogin() {
           <span className="block mb-1 font-medium text-gray-700">ชื่อผู้ใช้</span>
           <Input
             type="text"
-            placeholder="superadmin"
+            placeholder="ชื่อผู้ใช้"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required

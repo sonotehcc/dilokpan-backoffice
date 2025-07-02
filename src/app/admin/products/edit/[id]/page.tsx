@@ -31,6 +31,8 @@ interface Product {
   price: number;
   memberPrice?: number;
   promotionPrice?: number;
+  conditionPromotion?: string;
+  cond?: number;
   unit?: string;
   productImage?: string;
   labelImage?: string;
@@ -56,13 +58,16 @@ export default function EditProductPage() {
     price: "",
     memberPrice: "",
     promotionPrice: "",
+    conditionPromotion: "",
     unit: "",
     typeIds: [] as number[],
     categoryIds: [] as number[],
   });
 
   const [availableTypes, setAvailableTypes] = useState<Type[]>([]);
-  const [availableCategories, setAvailableCategories] = useState<Category[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<Category[]>(
+    []
+  );
   const [categorySearch, setCategorySearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [fetchingProduct, setFetchingProduct] = useState(true);
@@ -162,9 +167,10 @@ export default function EditProductPage() {
           price: product.price.toString(),
           memberPrice: product.memberPrice?.toString() || "",
           promotionPrice: product.promotionPrice?.toString() || "",
+          conditionPromotion: product.conditionPromotion || "",
           unit: product.unit || "",
-          typeIds: product.types.map(t => t.type.id),
-          categoryIds: product.categories.map(c => c.category.id),
+          typeIds: product.types.map((t) => t.type.id),
+          categoryIds: product.categories.map((c) => c.category.id),
         });
 
         setExistingImages({
@@ -337,6 +343,7 @@ export default function EditProductPage() {
         promotionPrice: form.promotionPrice
           ? parseFloat(form.promotionPrice)
           : null,
+        conditionPromotion: form.conditionPromotion || null,
         unit: form.unit || null,
         productImage: productImageUrl || null,
         labelImage: labelImageUrl || null,
@@ -403,7 +410,7 @@ export default function EditProductPage() {
             <div className="relative">
               <img
                 src={
-                  selectedImage 
+                  selectedImage
                     ? URL.createObjectURL(selectedImage)
                     : existingImage || ""
                 }
@@ -418,7 +425,10 @@ export default function EditProductPage() {
                   handleImageChange(name, null);
                   // Clear existing image if deleting new uploaded image
                   if (selectedImage) {
-                    setExistingImages(prev => ({ ...prev, [name]: undefined }));
+                    setExistingImages((prev) => ({
+                      ...prev,
+                      [name]: undefined,
+                    }));
                   }
                 }}
                 className="absolute top-2 right-2 bg-red-500 text-white rounded-full w-8 h-8 flex items-center justify-center hover:bg-red-600 transition-colors shadow-lg"
@@ -427,7 +437,8 @@ export default function EditProductPage() {
               </button>
               {selectedImage && (
                 <div className="absolute bottom-2 left-2 bg-black bg-opacity-60 text-white text-xs px-2 py-1 rounded">
-                  {selectedImage.name} ({Math.round(selectedImage.size / 1024)}KB)
+                  {selectedImage.name} ({Math.round(selectedImage.size / 1024)}
+                  KB)
                 </div>
               )}
               {!selectedImage && existingImage && (
@@ -471,7 +482,9 @@ export default function EditProductPage() {
                 />
               </svg>
               <p className="text-sm text-gray-600">
-                {selectedImage || existingImage ? "เปลี่ยนรูป" : "หรือเลือกจากไฟล์"}
+                {selectedImage || existingImage
+                  ? "เปลี่ยนรูป"
+                  : "หรือเลือกจากไฟล์"}
               </p>
             </div>
           </div>
@@ -485,7 +498,8 @@ export default function EditProductPage() {
                   clipRule="evenodd"
                 />
               </svg>
-              ✅ รูปภาพพร้อมใช้งาน {selectedImage ? `(${selectedImage.name})` : "(รูปเดิม)"}
+              ✅ รูปภาพพร้อมใช้งาน{" "}
+              {selectedImage ? `(${selectedImage.name})` : "(รูปเดิม)"}
             </div>
           )}
         </div>
@@ -533,7 +547,10 @@ export default function EditProductPage() {
       </div>
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="max-w-lg mx-auto px-4 py-6 space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        className="max-w-lg mx-auto px-4 py-6 space-y-6"
+      >
         {/* ข้อมูลพื้นฐาน */}
         <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-200">
           <h2 className="font-medium text-gray-800 mb-4 flex items-center gap-2">
@@ -779,6 +796,17 @@ export default function EditProductPage() {
                 className="focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               />
             </div>
+
+            {form.promotionPrice && (
+              <Input
+                type="text"
+                name="conditionPromotion"
+                placeholder="เงื่อนไขการรับราคาโปรโมชั่น (เช่น ซื้อ 2 แถม 1, ซื้อขั้นต่ำ 500 บาท)"
+                value={form.conditionPromotion}
+                onChange={handleInputChange}
+                className="focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            )}
           </div>
         </div>
 
@@ -811,7 +839,7 @@ export default function EditProductPage() {
 
         {/* Submit Buttons */}
         <div className="pt-4 space-y-3">
-          <button 
+          <button
             type="submit"
             disabled={loading || uploading}
             className="w-full bg-orange-600 text-white py-4 rounded-xl font-medium shadow-lg hover:bg-orange-700 transition-all transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"

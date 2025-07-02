@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from 'react';
 import { 
   UsersIcon,
   UserGroupIcon,
@@ -9,64 +10,116 @@ import {
   ChartBarIcon
 } from "@heroicons/react/24/outline";
 
+interface DashboardStats {
+  name: string;
+  value: string;
+  icon: string;
+  change: string;
+  changeType: string;
+  bgColor: string;
+  textColor: string;
+}
+
+interface EmployeeData {
+  department: string;
+  count: number;
+  color: string;
+}
+
+interface ProductTypeData {
+  type: string;
+  count: number;
+  color: string;
+}
+
+interface DashboardData {
+  stats: DashboardStats[];
+  employeeData: EmployeeData[];
+  productTypeData: ProductTypeData[];
+  summary: {
+    totalAdmins: number;
+    totalEmployees: number;
+    totalProducts: number;
+    totalDepartments: number;
+  };
+}
+
 export default function AdminDashboard() {
-  const stats = [
-    {
-      name: "ผู้ดูแลระบบ",
-      value: "4",
-      icon: UsersIcon,
-      change: "+12%",
-      changeType: "increase",
-      bgColor: "bg-gradient-to-r from-blue-500 to-blue-600",
-      textColor: "text-blue-600"
-    },
-    {
-      name: "พนักงาน",
-      value: "20",
-      icon: UserGroupIcon,
-      change: "+5%",
-      changeType: "increase",
-      bgColor: "bg-gradient-to-r from-green-500 to-green-600",
-      textColor: "text-green-600"
-    },
-    {
-      name: "สินค้า",
-      value: "150",
-      icon: CubeIcon,
-      change: "+8%",
-      changeType: "increase",
-      bgColor: "bg-gradient-to-r from-purple-500 to-purple-600",
-      textColor: "text-purple-600"
-    },
-    {
-      name: "แผนก",
-      value: "5",
-      icon: BuildingOfficeIcon,
-      change: "0%",
-      changeType: "neutral",
-      bgColor: "bg-gradient-to-r from-orange-500 to-orange-600",
-      textColor: "text-orange-600"
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Icon mapping
+  const iconMap = {
+    UsersIcon,
+    UserGroupIcon,
+    CubeIcon,
+    BuildingOfficeIcon
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/dashboard');
+      const result = await response.json();
+
+      if (result.success) {
+        setDashboardData(result.data);
+      } else {
+        setError(result.error || 'เกิดข้อผิดพลาดในการดึงข้อมูล');
+      }
+    } catch (err) {
+      setError('เกิดข้อผิดพลาดในการเชื่อมต่อ API');
+      console.error('Fetch error:', err);
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
 
-  const productSales = [
-    { month: "ม.ค.", sales: 65 },
-    { month: "ก.พ.", sales: 75 },
-    { month: "มี.ค.", sales: 85 },
-    { month: "เม.ย.", sales: 90 },
-    { month: "พ.ค.", sales: 95 },
-    { month: "มิ.ย.", sales: 88 }
-  ];
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="mb-8">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">Dashboard</h1>
+          <p className="text-gray-600">กำลังโหลดข้อมูล...</p>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6 animate-pulse">
+              <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+              <div className="h-8 bg-gray-200 rounded w-1/2 mb-2"></div>
+              <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
-  const employeeData = [
-    { department: "ขาย", count: 8, color: "bg-blue-500" },
-    { department: "การตลาด", count: 5, color: "bg-green-500" },
-    { department: "IT", count: 4, color: "bg-purple-500" },
-    { department: "HR", count: 3, color: "bg-orange-500" }
-  ];
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div className="mb-8">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">Dashboard</h1>
+          <p className="text-red-600">{error}</p>
+        </div>
+        <button 
+          onClick={fetchDashboardData}
+          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+        >
+          ลองใหม่
+        </button>
+      </div>
+    );
+  }
 
-  const maxSales = Math.max(...productSales.map(item => item.sales));
-  const maxEmployees = Math.max(...employeeData.map(item => item.count));
+  if (!dashboardData) return null;
+
+  const maxEmployees = Math.max(...dashboardData.employeeData.map(item => item.count), 1);
 
   return (
     <div className="space-y-6">
@@ -78,8 +131,8 @@ export default function AdminDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
+        {dashboardData.stats.map((stat) => {
+          const IconComponent = iconMap[stat.icon as keyof typeof iconMap];
           return (
             <div
               key={stat.name}
@@ -95,7 +148,7 @@ export default function AdminDashboard() {
                   </div>
                 </div>
                 <div className={`${stat.bgColor} p-3 rounded-lg`}>
-                  <Icon className="h-6 w-6 text-white" />
+                  {IconComponent && <IconComponent className="h-6 w-6 text-white" />}
                 </div>
               </div>
             </div>
@@ -104,78 +157,66 @@ export default function AdminDashboard() {
       </div>
 
       {/* Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
-        {/* Product Sales Chart */}
-        {/* <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-lg font-semibold text-gray-900">ยอดขายสินค้า (เดือน)</h3>
-            <ChartBarIcon className="h-5 w-5 text-gray-400" />
-          </div>
-          <div className="space-y-4">
-            {productSales.map((item) => (
-              <div key={item.month} className="flex items-center space-x-3">
-                <div className="w-8 text-sm text-gray-600 font-medium">{item.month}</div>
-                <div className="flex-1 bg-gray-100 rounded-full h-3 relative overflow-hidden">
-                  <div
-                    className="bg-gradient-to-r from-blue-500 to-blue-600 h-full rounded-full transition-all duration-500"
-                    style={{ width: `${(item.sales / maxSales) * 100}%` }}
-                  />
-                </div>
-                <div className="w-12 text-sm text-gray-900 font-semibold text-right">{item.sales}</div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 text-sm text-gray-500">
-            หน่วย: ล้านบาท
-          </div>
-        </div> */}
-
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Employee by Department Chart */}
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">พนักงานตามแผนก</h3>
             <UserGroupIcon className="h-5 w-5 text-gray-400" />
           </div>
-          <div className="space-y-4">
-            {employeeData.map((item) => (
-              <div key={item.department} className="flex items-center space-x-3">
-                <div className="w-16 text-sm text-gray-600 font-medium">{item.department}</div>
-                <div className="flex-1 bg-gray-100 rounded-full h-3 relative overflow-hidden">
-                  <div
-                    className={`${item.color} h-full rounded-full transition-all duration-500`}
-                    style={{ width: `${(item.count / maxEmployees) * 100}%` }}
-                  />
+          {dashboardData.employeeData.length > 0 ? (
+            <div className="space-y-4">
+              {dashboardData.employeeData.map((item) => (
+                <div key={item.department} className="flex items-center space-x-3">
+                  <div className="w-16 text-sm text-gray-600 font-medium">{item.department}</div>
+                  <div className="flex-1 bg-gray-100 rounded-full h-3 relative overflow-hidden">
+                    <div
+                      className={`${item.color} h-full rounded-full transition-all duration-500`}
+                      style={{ width: `${(item.count / maxEmployees) * 100}%` }}
+                    />
+                  </div>
+                  <div className="w-8 text-sm text-gray-900 font-semibold text-right">{item.count}</div>
                 </div>
-                <div className="w-8 text-sm text-gray-900 font-semibold text-right">{item.count}</div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-500 text-center">ไม่มีข้อมูลพนักงาน</p>
+          )}
           <div className="mt-4 text-sm text-gray-500">
-            รวม: {employeeData.reduce((sum, item) => sum + item.count, 0)} คน
+            รวม: {dashboardData.summary.totalEmployees} คน
           </div>
         </div>
-      </div>
 
-      {/* Quick Actions */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">การดำเนินการด่วน</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <button className="flex flex-col items-center p-4 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors duration-200">
-            <UsersIcon className="h-8 w-8 text-blue-600 mb-2" />
-            <span className="text-sm font-medium text-gray-700">เพิ่มผู้ดูแล</span>
-          </button>
-          <button className="flex flex-col items-center p-4 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors duration-200">
-            <UserGroupIcon className="h-8 w-8 text-green-600 mb-2" />
-            <span className="text-sm font-medium text-gray-700">เพิ่มพนักงาน</span>
-          </button>
-          <button className="flex flex-col items-center p-4 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors duration-200">
-            <CubeIcon className="h-8 w-8 text-purple-600 mb-2" />
-            <span className="text-sm font-medium text-gray-700">เพิ่มสินค้า</span>
-          </button>
-          <button className="flex flex-col items-center p-4 rounded-lg border border-gray-200 hover:bg-gray-50 transition-colors duration-200">
-            <BuildingOfficeIcon className="h-8 w-8 text-orange-600 mb-2" />
-            <span className="text-sm font-medium text-gray-700">จัดการแผนก</span>
-          </button>
+        {/* Product Types Chart */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-lg font-semibold text-gray-900">สินค้าตามประเภท</h3>
+            <CubeIcon className="h-5 w-5 text-gray-400" />
+          </div>
+          {dashboardData.productTypeData.length > 0 ? (
+            <div className="space-y-4">
+              {dashboardData.productTypeData.map((item) => {
+                const maxProducts = Math.max(...dashboardData.productTypeData.map(p => p.count), 1);
+                return (
+                  <div key={item.type} className="flex items-center space-x-3">
+                    <div className="w-16 text-sm text-gray-600 font-medium">{item.type}</div>
+                    <div className="flex-1 bg-gray-100 rounded-full h-3 relative overflow-hidden">
+                      <div
+                        className={`${item.color} h-full rounded-full transition-all duration-500`}
+                        style={{ width: `${(item.count / maxProducts) * 100}%` }}
+                      />
+                    </div>
+                    <div className="w-8 text-sm text-gray-900 font-semibold text-right">{item.count}</div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-gray-500 text-center">ไม่มีข้อมูลสินค้า</p>
+          )}
+          <div className="mt-4 text-sm text-gray-500">
+            รวม: {dashboardData.summary.totalProducts} ชิ้น
+          </div>
         </div>
       </div>
     </div>

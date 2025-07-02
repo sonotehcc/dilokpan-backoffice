@@ -34,6 +34,7 @@ export default function CreateProductPage() {
     price: "",
     memberPrice: "",
     promotionPrice: "",
+    conditionPromotion: "",
     unit: "",
     typeIds: [] as number[],
     categoryIds: [] as number[],
@@ -258,6 +259,7 @@ export default function CreateProductPage() {
         promotionPrice: form.promotionPrice
           ? parseFloat(form.promotionPrice)
           : null,
+        conditionPromotion: form.conditionPromotion || null,
         unit: form.unit || null,
         productImage: productImageUrl || null,
         labelImage: labelImageUrl || null,
@@ -674,6 +676,17 @@ export default function CreateProductPage() {
                 className="focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
+
+            {form.promotionPrice && (
+              <Input
+                type="text"
+                name="conditionPromotion"
+                placeholder="เงื่อนไขการรับราคาโปรโมชั่น (เช่น ซื้อขั้นต่ำ 10 ชิ้น จะได้ราคาโปรโมชั่น)"
+                value={form.conditionPromotion}
+                onChange={handleInputChange}
+                className="focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            )}
           </div>
         </div>
 

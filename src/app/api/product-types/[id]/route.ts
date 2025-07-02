@@ -1,13 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import jwt from 'jsonwebtoken';
+import { NextRequest, NextResponse } from "next/server";
+import { PrismaClient } from "@prisma/client";
+import jwt from "jsonwebtoken";
 
 const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'YOUR_SECRET_KEY';
+const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
 
 function verifyToken(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return null;
   }
 
@@ -26,10 +26,10 @@ export async function PUT(
 ) {
   try {
     const params = await context.params;
-    
+
     const user = verifyToken(request);
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const id = parseInt(params.id);
@@ -38,29 +38,34 @@ export async function PUT(
 
     // ตรวจสอบชื่อซ้ำ (ยกเว้น product-type ปัจจุบัน)
     const existingProductType = await prisma.productType.findFirst({
-      where: { 
+      where: {
         name: {
           equals: name,
-          mode: 'insensitive'
+          mode: "insensitive",
         },
         id: {
-          not: id
-        }
-      }
+          not: id,
+        },
+      },
     });
 
     if (existingProductType) {
-      return NextResponse.json({ 
-        success: false,
-        error: 'Product Type name already exists' 
-      }, { status: 400 });
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Product Type name already exists",
+        },
+        { status: 400 }
+      );
     }
 
     // อัปเดต slug จากชื่อใหม่ (ถ้ามีการเปลี่ยนชื่อ)
-    const slug = name.toLowerCase()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/[\s_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+    const slug = name
+      .toLowerCase()
+      .replace(/\s+/g, "-") // แปลง space เป็น -
+      .replace(/[^\u0E00-\u0E7Fa-z0-9\-]/g, "") // เก็บเฉพาะตัวอักษรไทย อังกฤษ ตัวเลข และ -
+      .replace(/-+/g, "-") // ลด - ที่ซ้ำกัน
+      .replace(/^-+|-+$/g, ""); // ลบ - ที่ต้นและท้าย
 
     const productType = await prisma.productType.update({
       where: { id },
@@ -72,21 +77,23 @@ export async function PUT(
         image,
         isPopular: isPopular || false,
         isFeatured: isFeatured || false,
-      }
+      },
     });
 
     return NextResponse.json({
       success: true,
-      message: 'Product type updated successfully',
-      data: productType
+      message: "Product type updated successfully",
+      data: productType,
     });
-
   } catch (error) {
-    console.error('Error updating product type:', error);
-    return NextResponse.json({ 
-      success: false,
-      error: 'Failed to update product type' 
-    }, { status: 500 });
+    console.error("Error updating product type:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Failed to update product type",
+      },
+      { status: 500 }
+    );
   }
 }
 
@@ -100,7 +107,7 @@ export async function PATCH(
 
     const user = verifyToken(request);
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const id = parseInt(params.id);
@@ -109,20 +116,24 @@ export async function PATCH(
 
     const productType = await prisma.productType.update({
       where: { id },
-      data: { isActive }
+      data: { isActive },
     });
 
     return NextResponse.json({
       success: true,
-      message: `Product type ${isActive ? 'restored' : 'deactivated'} successfully`,
-      data: productType
+      message: `Product type ${
+        isActive ? "restored" : "deactivated"
+      } successfully`,
+      data: productType,
     });
-
   } catch (error) {
-    console.error('Error updating product type status:', error);
-    return NextResponse.json({ 
-      success: false,
-      error: 'Failed to update product type status' 
-    }, { status: 500 });
+    console.error("Error updating product type status:", error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Failed to update product type status",
+      },
+      { status: 500 }
+    );
   }
 }
