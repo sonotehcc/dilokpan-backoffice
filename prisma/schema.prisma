@@ -114,7 +114,7 @@ model Category {
 // สินค้า (Product)
 model Product {
   id                 Int      @id @default(autoincrement())
-  code               String // รหัสสินค้า
+  code               String   @unique // รหัสสินค้า
   name               String // ชื่อสินค้า
   description        String? // คำอธิบายสินค้า
   price              Decimal  @db.Decimal(10, 2) // ราคาปกติ
