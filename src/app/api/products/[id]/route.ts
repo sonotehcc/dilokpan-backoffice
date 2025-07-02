@@ -303,10 +303,13 @@ export async function DELETE(
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    // Hard delete - delete product and relations
+    // Soft delete with slug modification
+    const updateData: any = { isActive: false };
+    updateData.slug = `${existingProduct.slug}-deleted-${Date.now()}`;
+
     await prisma.product.update({
       where: { id: productId },
-      data: { isActive: false }, // Soft delete
+      data: updateData,
     });
 
     return NextResponse.json({

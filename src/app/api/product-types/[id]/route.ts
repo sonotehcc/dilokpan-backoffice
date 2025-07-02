@@ -114,9 +114,22 @@ export async function PATCH(
     const body = await request.json();
     const { isActive } = body;
 
+    // ถ้าเป็นการ deactivate ให้เพิ่ม timestamp ลงใน slug
+    let updateData: any = { isActive };
+    
+    if (!isActive) {
+      const currentProductType = await prisma.productType.findUnique({
+        where: { id }
+      });
+      
+      if (currentProductType) {
+        updateData.slug = `${currentProductType.slug}-deleted-${Date.now()}`;
+      }
+    }
+
     const productType = await prisma.productType.update({
       where: { id },
-      data: { isActive },
+      data: updateData,
     });
 
     return NextResponse.json({
