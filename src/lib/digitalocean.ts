@@ -121,17 +121,30 @@ export async function uploadToSpaces(
       region: process.env.DO_SPACES_REGION
     });
 
+    // Sanitize metadata keys to comply with AWS S3 requirements
+    const sanitizeMetadataKey = (key: string): string => {
+      return key.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    };
+
+    const sanitizedMetadata: Record<string, string> = {};
+    
+    // Add default metadata with proper keys
+    sanitizedMetadata['original-name'] = fileName;
+    sanitizedMetadata['uploaded-at'] = new Date().toISOString();
+    
+    // Add custom metadata with sanitized keys
+    for (const [key, value] of Object.entries(metadata)) {
+      const sanitizedKey = sanitizeMetadataKey(key);
+      sanitizedMetadata[sanitizedKey] = String(value);
+    }
+
     const command = new PutObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
       Body: file,
       ContentType: contentType,
       ACL: makePublic ? 'public-read' : 'private',
-      Metadata: {
-        originalName: fileName,
-        uploadedAt: new Date().toISOString(),
-        ...metadata
-      },
+      Metadata: sanitizedMetadata,
     });
 
     await s3Client.send(command);
@@ -223,16 +236,29 @@ export async function getPresignedUploadUrl(
   const key = `${folder}/${finalFileName}`;
   
   try {
+    // Sanitize metadata keys to comply with AWS S3 requirements
+    const sanitizeMetadataKey = (key: string): string => {
+      return key.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    };
+
+    const sanitizedMetadata: Record<string, string> = {};
+    
+    // Add default metadata with proper keys
+    sanitizedMetadata['original-name'] = fileName;
+    sanitizedMetadata['uploaded-at'] = new Date().toISOString();
+    
+    // Add custom metadata with sanitized keys
+    for (const [key, value] of Object.entries(metadata)) {
+      const sanitizedKey = sanitizeMetadataKey(key);
+      sanitizedMetadata[sanitizedKey] = String(value);
+    }
+
     const command = new PutObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
       ContentType: contentType,
       ACL: makePublic ? 'public-read' : 'private',
-      Metadata: {
-        originalName: fileName,
-        uploadedAt: new Date().toISOString(),
-        ...metadata
-      },
+      Metadata: sanitizedMetadata,
     });
 
     const url = await getSignedUrl(s3Client, command, { expiresIn: 3600 }); // 1 hour
