@@ -362,13 +362,66 @@ export default function SearchPage() {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = src;
+
+      img.onload = () => {
+        if (img.complete && img.naturalWidth > 0) {
+          resolve(img);
+        } else {
+          reject(new Error("Image failed to load properly"));
+        }
+      };
+
+      img.onerror = (error) => {
+        console.error("Image load error:", error);
+        reject(new Error(`Failed to load image: ${src}`));
+      };
+
+      // ใช้ proxy สำหรับ DigitalOcean Spaces
+      if (
+        src.includes("digitaloceanspaces.com") ||
+        src.includes("sgp1.digitaloceanspaces.com") ||
+        src.includes("dilokpan.sgp1.digitaloceanspaces.com") ||
+        src.includes("cdn.digitaloceanspaces.com")
+      ) {
+        const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(src)}`;
+        img.src = proxyUrl;
+      } else {
+        img.src = src;
+      }
     });
   };
 
-  // Image Processing Functions
+  // ฟังก์ชันใหม่สำหรับ fetch รูปภาพเป็น blob
+  const fetchImageAsBlob = async (url: string): Promise<Blob> => {
+    try {
+      const response = await fetch(url, {
+        method: "GET",
+        mode: "cors", // อนุญาต CORS
+        credentials: "omit", // ไม่ส่ง credentials
+        headers: {
+          Accept: "image/*",
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const blob = await response.blob();
+
+      // ตรวจสอบว่าเป็นรูปภาพจริง
+      if (!blob.type.startsWith("image/")) {
+        throw new Error("Response is not an image");
+      }
+
+      return blob;
+    } catch (error) {
+      console.error("Fetch image error:", error);
+      throw error;
+    }
+  };
+
+  // อัปเดตฟังก์ชัน createCombinedImage
   const createCombinedImage = async (
     product: Product
   ): Promise<Blob | null> => {
@@ -454,12 +507,37 @@ export default function SearchPage() {
         );
       }
 
-      // Images
+      // Load และวาดรูปภาพ
+      const loadedImages: HTMLImageElement[] = [];
+
+      // โหลดรูปทั้งหมดก่อน
       for (let i = 0; i < availableImages.length; i++) {
         try {
+          console.log(
+            `Loading image ${i + 1}/${availableImages.length}:`,
+            availableImages[i].src
+          );
           const img = await loadImage(availableImages[i].src);
-          const y = headerHeight + spacing + i * (imageHeight + spacing);
+          loadedImages.push(img);
+        } catch (error) {
+          console.error(`Error loading image ${i}:`, error);
+          // ข้ามรูปที่โหลดไม่ได้
+          continue;
+        }
+      }
 
+      // ถ้าไม่มีรูปที่โหลดได้เลย
+      if (loadedImages.length === 0) {
+        alert("ไม่สามารถโหลดรูปภาพได้ กรุณาลองใหม่อีกครั้ง");
+        return null;
+      }
+
+      // วาดรูปที่โหลดได้
+      for (let i = 0; i < loadedImages.length; i++) {
+        const img = loadedImages[i];
+        const y = headerHeight + spacing + i * (imageHeight + spacing);
+
+        try {
           // Image border
           ctx.strokeStyle = "#e5e7eb";
           ctx.lineWidth = 2;
@@ -483,29 +561,59 @@ export default function SearchPage() {
           ctx.font = "bold 12px Arial, sans-serif";
           ctx.textAlign = "left";
           ctx.fillText(
-            availableImages[i].title,
+            availableImages[i]?.title || `รูปที่ ${i + 1}`,
             spacing + 15,
             y + imageHeight - 18
           );
-        } catch (error) {
-          console.error(`Error loading image ${i}:`, error);
-          // Skip failed images
+        } catch (drawError) {
+          console.error(`Error drawing image ${i}:`, drawError);
           continue;
         }
       }
 
-      // Footer
-      const footerY =
+      // อัปเดต Footer position ตามจำนวนรูปที่วาดได้จริง
+      const actualFooterY =
         headerHeight +
-        imageHeight * availableImages.length +
-        spacing * (availableImages.length + 1);
+        imageHeight * loadedImages.length +
+        spacing * (loadedImages.length + 1);
+
+      // อัปเดตขนาด canvas ใหม่
+      const actualTotalHeight = actualFooterY + footerHeight;
+      if (actualTotalHeight !== totalHeight) {
+        // สร้าง canvas ใหม่ขนาดที่ถูกต้อง
+        const newCanvas = document.createElement("canvas");
+        const newCtx = newCanvas.getContext("2d");
+        if (newCtx) {
+          newCanvas.width = width;
+          newCanvas.height = actualTotalHeight;
+          newCtx.drawImage(canvas, 0, 0);
+
+          // Footer
+          newCtx.fillStyle = "#6b7280";
+          newCtx.font = "12px Arial, sans-serif";
+          newCtx.textAlign = "center";
+          newCtx.fillText(
+            `สร้างโดยเว็บแอปดิลกภัณฑ์ • ${new Date().toLocaleDateString(
+              "th-TH"
+            )}`,
+            width / 2,
+            actualFooterY + 20
+          );
+
+          return new Promise((resolve) => {
+            newCanvas.toBlob((blob) => resolve(blob), "image/png", 1.0);
+          });
+        }
+      }
+
+      // Footer
       ctx.fillStyle = "#6b7280";
       ctx.font = "12px Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(
         `สร้างโดยเว็บแอปดิลกภัณฑ์ • ${new Date().toLocaleDateString("th-TH")}`,
         width / 2,
-        footerY + 20
+        actualFooterY + 20
       );
 
       return new Promise((resolve) => {
@@ -526,155 +634,267 @@ export default function SearchPage() {
 
   // ฟังก์ชันแสดงรูปในหน้าจอใหม่สำหรับ mobile
   const showImageInNewWindow = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const newWindow = window.open("", "_blank");
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
-    if (newWindow) {
-      newWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>${filename}</title>
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <style>
-              body {
-                margin: 0;
-                padding: 20px;
-                background: #f3f4f6;
-                font-family: Arial, sans-serif;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                min-height: 100vh;
-              }
-              .container {
-                max-width: 100%;
-                text-align: center;
-              }
-              img {
-                max-width: 100%;
-                height: auto;
-                border-radius: 10px;
-                box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-                background: white;
-              }
-              .buttons {
-                margin-top: 20px;
-                display: flex;
-                gap: 10px;
-                flex-wrap: wrap;
-                justify-content: center;
-              }
-              .btn {
-                padding: 12px 24px;
-                border: none;
-                border-radius: 8px;
-                font-size: 16px;
-                font-weight: bold;
-                cursor: pointer;
-                text-decoration: none;
-                display: inline-flex;
-                align-items: center;
-                gap: 8px;
-                transition: all 0.2s;
-              }
-              .btn-primary {
-                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                color: white;
-              }
-              .btn-secondary {
-                background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-                color: white;
-              }
-              .btn:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-              }
-              .instructions {
-                background: white;
-                padding: 20px;
-                margin: 20px 0;
-                border-radius: 10px;
-                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-                max-width: 400px;
-              }
-              .instructions h3 {
-                color: #374151;
-                margin-top: 0;
-              }
-              .instructions ol {
-                text-align: left;
-                color: #6b7280;
-              }
-              .instructions li {
-                margin: 8px 0;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h2 style="color: #374151; margin-bottom: 20px;">📱 รูปสินค้าพร้อมบันทึก</h2>
-              
-              <img src="${url}" alt="${filename}" />
-              
-              <div class="buttons">
-                <a href="${url}" download="${filename}" class="btn btn-primary">
-                  💾 ดาวน์โหลด
-                </a>
-                <button onclick="shareImage()" class="btn btn-secondary">
-                  📤 แชร์
-                </button>
-              </div>
-              
-              <div class="instructions">
-                <h3>📖 วิธีบันทึกรูปลงในมือถือ</h3>
-                <ol>
-                  <li><strong>iPhone/iPad:</strong> กดค้างที่รูป → เลือก "บันทึกในรูปภาพ"</li>
-                  <li><strong>Android:</strong> กดค้างที่รูป → เลือก "บันทึกรูปภาพ"</li>
-                  <li><strong>หรือ:</strong> กดปุ่ม "💾 ดาวน์โหลด" ด้านบน</li>
-                </ol>
-              </div>
-            </div>
-            
-            <script>
-              async function shareImage() {
-                try {
-                  const response = await fetch('${url}');
-                  const blob = await response.blob();
-                  const file = new File([blob], '${filename}', { type: 'image/png' });
-                  
-                  if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-                    await navigator.share({
-                      title: '${filename}',
-                      text: 'รูปสินค้าจากดิลกภัณฑ์',
-                      files: [file]
-                    });
-                  } else {
-                    // Fallback: copy link
-                    await navigator.clipboard.writeText(window.location.href);
-                    alert('🔗 คัดลอกลิงก์แล้ว สามารถแชร์ได้');
+    if (isIOS) {
+      // วิธีที่ 1: ใช้ navigation.share API (สำหรับ iOS ที่รองรับ)
+      if (navigator.share) {
+        const reader = new FileReader();
+        reader.onload = async function (e) {
+          try {
+            const dataUrl = e.target?.result as string;
+
+            // แปลง data URL กลับเป็น blob
+            const response = await fetch(dataUrl);
+            const imageBlob = await response.blob();
+            const file = new File([imageBlob], filename, { type: "image/png" });
+
+            await navigator.share({
+              title: "รูปสินค้าจากดิลกภัณฑ์",
+              text: "รูปสินค้าที่สร้างจากเว็บแอป",
+              files: [file],
+            });
+          } catch (error) {
+            console.error("Share failed:", error);
+            // ถ้า share ไม่ได้ ให้ fallback ไปวิธีอื่น
+            fallbackToDataUrl();
+          }
+        };
+        reader.readAsDataURL(blob);
+      } else {
+        fallbackToDataUrl();
+      }
+
+      // Fallback function สำหรับ iOS ที่ไม่รองรับ share API
+      function fallbackToDataUrl() {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const dataUrl = e.target?.result as string;
+
+          // วิธีที่ 2: ใช้ location.href เพื่อเปิดรูปในแท็บเดียวกัน
+          const currentUrl = window.location.href;
+
+          // สร้าง HTML สำหรับแสดงรูป
+          const imageHTML = `
+            <!DOCTYPE html>
+            <html>
+              <head>
+                <title>${filename}</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <style>
+                  body {
+                    margin: 0;
+                    padding: 20px;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+                    min-height: 100vh;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
                   }
-                } catch (error) {
-                  console.error('Error sharing:', error);
-                  alert('ไม่สามารถแชร์ได้ กรุณาใช้วิธีบันทึกรูปแทน');
-                }
-              }
-              
-              // ป้องกันการปิดหน้าต่างโดยไม่ตั้งใจ
-              window.addEventListener('beforeunload', function() {
-                URL.revokeObjectURL('${url}');
-              });
-            </script>
-          </body>
-        </html>
-      `);
+                  .container {
+                    max-width: 100%;
+                    text-align: center;
+                    background: white;
+                    border-radius: 20px;
+                    padding: 20px;
+                    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+                  }
+                  img {
+                    max-width: 100%;
+                    height: auto;
+                    border-radius: 15px;
+                    margin: 20px 0;
+                    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                  }
+                  .ios-hint {
+                    background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+                    border: 3px solid #ff6b6b;
+                    border-radius: 20px;
+                    padding: 20px;
+                    margin: 20px 0;
+                    animation: bounce 2s infinite;
+                  }
+                  @keyframes bounce {
+                    0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+                    40% { transform: translateY(-10px); }
+                    60% { transform: translateY(-5px); }
+                  }
+                  .step {
+                    background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+                    border: 2px solid #48cae4;
+                    border-radius: 15px;
+                    padding: 20px;
+                    margin: 15px 0;
+                    text-align: left;
+                  }
+                  .back-btn {
+                    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+                    color: white;
+                    border: none;
+                    padding: 15px 30px;
+                    border-radius: 15px;
+                    font-size: 16px;
+                    font-weight: bold;
+                    margin: 20px 0;
+                    cursor: pointer;
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                  }
+                  .highlight {
+                    background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+                    border: 3px solid #f6ad55;
+                    border-radius: 15px;
+                    padding: 20px;
+                    margin: 20px 0;
+                    font-size: 18px;
+                    font-weight: bold;
+                    color: #c05621;
+                  }
+                </style>
+              </head>
+              <body>
+                <div class="container">
+                  <h1 style="color: #2d3748; margin: 0 0 20px 0; font-size: 24px;">📱 รูปสินค้าพร้อมบันทึก</h1>
+                  
+                  <div class="ios-hint">
+                    <div style="font-size: 32px; margin-bottom: 10px;">⚠️</div>
+                    <h3 style="margin: 0 0 10px 0; color: #e53e3e; font-size: 20px;">วิธีบันทึกรูปในไอโฟน</h3>
+                    <p style="margin: 0; font-size: 16px; color: #9c4221; font-weight: bold;">
+                      กดค้างที่รูปข้างล่าง แล้วเลือก "บันทึกไปยังรูปภาพ"
+                    </p>
+                  </div>
+                  
+                  <img src="${dataUrl}" alt="${filename}" id="productImage" />
+                  
+                  <div class="step">
+                    <h4 style="margin: 0 0 15px 0; color: #2c5282; font-size: 18px; text-align: center;">📱 ขั้นตอนการบันทึกรูป</h4>
+                    <ol style="margin: 10px 0; padding-left: 25px; color: #2d3748; font-size: 14px;">
+                      <li style="margin: 10px 0; line-height: 1.6;"><strong>👆 กดค้างที่รูปภาพข้างบน</strong> จนขึ้นเมนูตัวเลือก</li>
+                      <li style="margin: 10px 0; line-height: 1.6;"><strong>📋 เลือก "บันทึกไปยังรูปภาพ"</strong> หรือ <strong>"Save to Photos"</strong></li>
+                      <li style="margin: 10px 0; line-height: 1.6;"><strong>✅ รูปจะบันทึกในแอป Photos</strong> ของคุณ</li>
+                    </ol>
+                  </div>
+                  
+                  <div class="highlight">
+                    <div style="font-size: 20px; margin-bottom: 10px;">💡</div>
+                    <p style="margin: 0; font-size: 14px;">
+                      <strong>เคล็ดลับ:</strong> หากไม่มีตัวเลือก "บันทึกไปยังรูปภาพ" ให้ลองเปิดใน Safari แทน Chrome
+                    </p>
+                  </div>
+                  
+                  <button onclick="goBack()" class="back-btn">
+                    ← กลับไปหน้าค้นหา
+                  </button>
+                  
+                  <div style="background: #f3f4f6; padding: 15px; border-radius: 15px; margin: 20px 0; font-size: 12px; color: #6b7280;">
+                    <p style="margin: 0;">
+                      <strong>หมายเหตุ:</strong> รูปนี้สร้างขึ้นโดยเว็บแอปดิลกภัณฑ์ สามารถนำไปใช้งานได้ฟรี
+                    </p>
+                  </div>
+                </div>
+                
+                <script>
+                  function goBack() {
+                    window.history.back();
+                  }
+                  
+                  // แสดง alert คำแนะนำทันที
+                  setTimeout(() => {
+                    alert('📱 สำหรับไอโฟน/ไอแพด:\\n\\n1. ✅ กดค้างที่รูปภาพ\\n2. ✅ เลือก "บันทึกไปยังรูปภาพ"\\n3. ✅ รูปจะไปที่แอป Photos\\n\\nสำคัญ: ต้องใช้ Safari เท่านั้น!');
+                  }, 500);
+                </script>
+              </body>
+            </html>
+          `;
+
+          // เปิดรูปในแท็บเดียวกัน
+          document.open();
+          document.write(imageHTML);
+          document.close();
+        };
+        reader.readAsDataURL(blob);
+      }
     } else {
-      // ถ้าเปิดหน้าต่างใหม่ไม่ได้ ให้ดาวน์โหลดตรงๆ
-      const link = document.createElement("a");
-      link.download = filename;
-      link.href = url;
-      link.click();
-      URL.revokeObjectURL(url);
+      // สำหรับ Android และ Desktop (เหมือนเดิม)
+      const url = URL.createObjectURL(blob);
+      const newWindow = window.open("", "_blank");
+
+      if (newWindow) {
+        newWindow.document.write(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>${filename}</title>
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <style>
+                body {
+                  margin: 0;
+                  padding: 20px;
+                  background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+                  font-family: Arial, sans-serif;
+                  display: flex;
+                  flex-direction: column;
+                  align-items: center;
+                  min-height: 100vh;
+                  justify-content: center;
+                }
+                .container {
+                  max-width: 100%;
+                  text-align: center;
+                  background: white;
+                  border-radius: 20px;
+                  padding: 20px;
+                  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+                }
+                img {
+                  max-width: 100%;
+                  height: auto;
+                  border-radius: 15px;
+                  box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                  margin: 20px 0;
+                }
+                .android-hint {
+                  background: linear-gradient(135deg, #a8e6cf 0%, #dcedc1 100%);
+                  border: 3px solid #22c55e;
+                  border-radius: 15px;
+                  padding: 20px;
+                  margin: 20px 0;
+                }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <h2 style="color: #374151; margin-bottom: 20px;">📱 รูปสินค้าพร้อมบันทึก</h2>
+                
+                <div class="android-hint">
+                  <h3 style="margin: 0 0 15px 0; color: #15803d;">🤖 สำหรับ Android</h3>
+                  <p style="margin: 0; color: #166534;">กดค้างที่รูปแล้วเลือก "บันทึกรูปภาพ"</p>
+                </div>
+                
+                <img src="${url}" alt="${filename}" />
+                
+                <div style="background: #f8fafc; border-left: 4px solid #3b82f6; padding: 15px; margin: 15px 0; border-radius: 0 8px 8px 0;">
+                  <h4 style="margin: 0 0 10px 0; color: #388e3c;">🤖 วิธีบันทึกรูปใน Android:</h4>
+                  <ol style="margin: 10px 0; padding-left: 20px;">
+                    <li><strong>กดค้างที่รูปภาพ</strong> จนขึ้นเมนู</li>
+                    <li>เลือก <strong>"บันทึกรูปภาพ"</strong> หรือ <strong>"Download image"</strong></li>
+                    <li>รูปจะบันทึกในแกลเลอรี่</li>
+                  </ol>
+                </div>
+              </div>
+            </body>
+          </html>
+        `);
+      } else {
+        alert('🤖 Android: กดค้างที่รูปแล้วเลือก "บันทึกรูปภาพ"');
+
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = url;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
     }
   };
 
