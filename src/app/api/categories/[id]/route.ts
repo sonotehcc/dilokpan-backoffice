@@ -108,41 +108,37 @@ export async function PATCH(
     }
 
     const id = parseInt(params.id);
-    const body = await request.json();
-    const { isActive } = body;
 
-    // ถ้าเป็นการ deactivate ให้เพิ่ม timestamp ลงใน slug
-    let updateData: any = { isActive };
-    
-    if (!isActive) {
-      const currentCategory = await prisma.category.findUnique({
-        where: { id }
-      });
-      
-      if (currentCategory) {
-        updateData.slug = `${currentCategory.slug}-deleted-${Date.now()}`;
-      }
+    // ตรวจสอบว่ามี category นี้อยู่หรือไม่
+    const existingCategory = await prisma.category.findUnique({
+      where: { id }
+    });
+
+    if (!existingCategory) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Category not found",
+        },
+        { status: 404 }
+      );
     }
 
-    const category = await prisma.category.update({
+    // ลบ category จริงๆ
+    await prisma.category.delete({
       where: { id },
-      data: updateData,
-      include: {
-        type: true
-      }
     });
 
     return NextResponse.json({
       success: true,
-      message: `Category ${isActive ? 'restored' : 'deactivated'} successfully`,
-      data: category
+      message: "Category deleted successfully",
     });
 
   } catch (error) {
-    console.error('Error updating category status:', error);
+    console.error('Error deleting category:', error);
     return NextResponse.json({ 
       success: false,
-      error: 'Failed to update category status' 
+      error: 'Failed to delete category' 
     }, { status: 500 });
   }
 }

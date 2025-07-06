@@ -307,9 +307,8 @@ export async function DELETE(
     const updateData: any = { isActive: false };
     updateData.slug = `${existingProduct.slug}-deleted-${Date.now()}`;
 
-    await prisma.product.update({
+    await prisma.product.delete({
       where: { id: productId },
-      data: updateData,
     });
 
     return NextResponse.json({

@@ -111,40 +111,37 @@ export async function PATCH(
     }
 
     const id = parseInt(params.id);
-    const body = await request.json();
-    const { isActive } = body;
 
-    // ถ้าเป็นการ deactivate ให้เพิ่ม timestamp ลงใน slug
-    let updateData: any = { isActive };
-    
-    if (!isActive) {
-      const currentProductType = await prisma.productType.findUnique({
-        where: { id }
-      });
-      
-      if (currentProductType) {
-        updateData.slug = `${currentProductType.slug}-deleted-${Date.now()}`;
-      }
+    // ตรวจสอบว่ามี product type นี้อยู่หรือไม่
+    const existingProductType = await prisma.productType.findUnique({
+      where: { id }
+    });
+
+    if (!existingProductType) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Product type not found",
+        },
+        { status: 404 }
+      );
     }
 
-    const productType = await prisma.productType.update({
+    // ลบ product type จริงๆ
+    await prisma.productType.delete({
       where: { id },
-      data: updateData,
     });
 
     return NextResponse.json({
       success: true,
-      message: `Product type ${
-        isActive ? "restored" : "deactivated"
-      } successfully`,
-      data: productType,
+      message: "Product type deleted successfully",
     });
   } catch (error) {
-    console.error("Error updating product type status:", error);
+    console.error("Error deleting product type:", error);
     return NextResponse.json(
       {
         success: false,
-        error: "Failed to update product type status",
+        error: "Failed to delete product type",
       },
       { status: 500 }
     );
