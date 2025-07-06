@@ -878,7 +878,7 @@ export default function SearchPage() {
                 <script>
                   function goBack() {
                     // ไปที่ลิงก์หลัก
-                    window.location.href = 'https://demo.dilokphan.com/';
+                    window.location.href = 'https://dilokphan.com/';
                   }
                 </script>
               </body>
@@ -1013,7 +1013,7 @@ export default function SearchPage() {
               <script>
                 function goBack() {
                   // ไปที่ลิงก์หลัก
-                  window.location.href = 'https://demo.dilokphan.com/';
+                  window.location.href = 'https://dilokphan.com/';
                 }
               </script>
             </body>
