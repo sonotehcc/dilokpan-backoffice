@@ -561,7 +561,7 @@ export default function EditProductPage() {
             <Input
               type="text"
               name="code"
-              placeholder="รหัสสินค้า *"
+              placeholder="บาร์โค้ดสินค้า *"
               value={form.code}
               onChange={handleInputChange}
               className="focus:ring-2 focus:ring-orange-500 focus:border-transparent"

@@ -155,7 +155,9 @@ export async function GET(request: NextRequest) {
         skip,
         take,
       }),
-      0,
+      prisma.product.count({
+        where,
+      }),
     ]);
 
     return NextResponse.json({

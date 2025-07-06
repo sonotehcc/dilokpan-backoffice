@@ -710,7 +710,7 @@ export default function Products() {
           <Table
             headers={[
               { key: "images", label: "รูปภาพ" },
-              { key: "productCode", label: "รหัสสินค้า" },
+              { key: "productCode", label: "บาร์โค้ดสินค้า" },
               { key: "name", label: "ชื่อสินค้า" },
               { key: "category", label: "ประเภท/หมวดหมู่", hideOnMobile: true },
               { key: "price", label: "ราคา", hideOnMobile: true },

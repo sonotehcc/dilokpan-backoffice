@@ -427,7 +427,7 @@ export default function SearchPage() {
       // ชื่อสินค้า
       currentY += 25;
 
-      // รหัสสินค้า
+      // บาร์โค้ดสินค้า
       currentY += 20;
 
       // ราคาปกติ
@@ -505,10 +505,10 @@ export default function SearchPage() {
       ctx.fillText(product.name, width / 2, currentY);
       currentY += 25;
 
-      // รหัสสินค้า
+      // บาร์โค้ดสินค้า
       ctx.fillStyle = "#6b7280";
       ctx.font = "14px Arial, sans-serif";
-      ctx.fillText(`รหัสสินค้า: ${product.code}`, width / 2, currentY);
+      ctx.fillText(`บาร์โค้ดสินค้า: ${product.code}`, width / 2, currentY);
       currentY += 20;
 
       // ราคาปกติ
@@ -1165,7 +1165,7 @@ export default function SearchPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="พิมพ์ชื่อสินค้าที่ต้องการ..."
+              placeholder="พิมพ์ชื่อสินค้าหรือบาร์โค้ดสินค้าที่ต้องการ..."
               className="w-full text-base md:text-lg p-3 md:p-4 pl-11 md:pl-12 pr-12 border-2 border-gray-300 rounded-2xl focus:border-blue-500 focus:outline-none bg-white shadow-sm placeholder-gray-400 relative z-10"
               style={{ paddingLeft: "2.75rem" }}
             />
@@ -1605,7 +1605,7 @@ export default function SearchPage() {
                         {product.name}
                       </h3>
                       <p className="text-sm text-gray-600 mb-2">
-                        รหัสสินค้า: {product.code}
+                        บาร์โค้ดสินค้า: {product.code}
                       </p>
                       {product.description && (
                         <p className="text-sm text-gray-500 line-clamp-2">
