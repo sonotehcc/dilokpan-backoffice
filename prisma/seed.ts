@@ -11,16 +11,10 @@ async function main() {
   const admins = [
     {
       name: "Super Admin",
-      username: "superadmin",
-      password: await bcrypt.hash('12345678', 10),
+      username: "AUM",
+      password: await bcrypt.hash('system', 10),
       role: Role.SUPER_ADMIN,
     },
-    {
-      name: "Admin User",
-      username: "admin",
-      password: await bcrypt.hash('12345678', 10),
-      role: Role.ADMIN,
-    }
   ];
 
   for (const adminData of admins) {
