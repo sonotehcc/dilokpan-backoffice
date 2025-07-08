@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
+import { ChevronUpIcon } from '@heroicons/react/24/outline';
 
 // Import Swiper styles
 import "swiper/css";
@@ -105,6 +106,70 @@ export default function SearchPage() {
   // Debounce ref
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // เพิ่ม refs สำหรับการเลื่อนหน้าจอ
+  const productTypesRef = useRef<HTMLDivElement>(null);
+  const categoriesRef = useRef<HTMLDivElement>(null);
+  const productsRef = useRef<HTMLDivElement>(null);
+  const filtersRef = useRef<HTMLDivElement>(null);
+
+  // เพิ่ม state สำหรับตรวจสอบว่าอยู่ในส่วนสินค้าหรือไม่
+  const [isInProductsSection, setIsInProductsSection] = useState(false);
+
+  // ฟังก์ชันเลื่อนหน้าจออย่างนุ่มนวล
+  const smoothScrollTo = (element: HTMLElement | null, offset: number = 0) => {
+    if (element) {
+      const elementPosition = element.offsetTop - offset;
+      window.scrollTo({
+        top: elementPosition,
+        behavior: "smooth",
+      });
+    }
+  };
+
+  // ฟังก์ชันตรวจสอบ mobile
+  const isMobileDevice = () => {
+    return (
+      window.innerWidth <= 768 ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+        navigator.userAgent
+      )
+    );
+  };
+
+  // ฟังก์ชันย้อนกลับไปเลือกประเภทสินค้า
+  const goBackToProductTypes = () => {
+    // รีเซ็ตตัวกรอง
+    setSelectedProductType("all");
+    setSelectedCategory("all");
+    setSelectedFilter("all");
+    setSearchTerm("");
+    setCurrentPage(1);
+
+    // เลื่อนกลับไปที่ส่วนประเภทสินค้า
+    setTimeout(() => {
+      smoothScrollTo(productTypesRef.current, 100);
+    }, 100);
+
+    // โหลดข้อมูลใหม่
+    handleSearch("", "all", "all", "all");
+  };
+
+  // ฟังก์ชันตรวจสอบว่าอยู่ในส่วนสินค้าหรือไม่
+  useEffect(() => {
+    const handleScroll = () => {
+      if (productsRef.current && isMobileDevice()) {
+        const rect = productsRef.current.getBoundingClientRect();
+        const isVisible = rect.top <= window.innerHeight && rect.bottom >= 0;
+        setIsInProductsSection(isVisible && products.length > 0);
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll);
+    handleScroll(); // เรียกครั้งแรก
+
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [products.length]);
+
   // Fetch Product Types
   const fetchProductTypes = useCallback(async () => {
     try {
@@ -138,11 +203,14 @@ export default function SearchPage() {
 
       if (result.success) {
         setCategories(result.data);
+        return result.data; // return ข้อมูลที่ fetch ได้
       } else {
         console.error("Failed to fetch categories:", result.error);
+        return [];
       }
     } catch (error) {
       console.error("Error fetching categories:", error);
+      return [];
     } finally {
       setIsLoadingCategories(false);
     }
@@ -233,27 +301,61 @@ export default function SearchPage() {
     setSelectedFilter(filter);
     setCurrentPage(1);
     handleSearch(searchTerm, filter, selectedProductType, selectedCategory);
+
+    // เลื่อนไปที่ประเภทสินค้าสำหรับ mobile
+    if (isMobileDevice()) {
+      setTimeout(() => {
+        smoothScrollTo(productTypesRef.current, 100);
+      }, 100);
+    }
   };
 
-  const handleProductTypeChange = (typeId: string) => {
+  const handleProductTypeChange = async (typeId: string) => {
     setSelectedProductType(typeId);
     setSelectedCategory("all");
     setCurrentPage(1);
 
-    // Fetch categories for selected type
+    // Fetch categories for selected type และรอให้เสร็จ
+    let fetchedCategories: Category[] = [];
     if (typeId !== "all") {
-      fetchCategories(typeId);
+      fetchedCategories = await fetchCategories(typeId);
     } else {
-      fetchCategories();
+      fetchedCategories = await fetchCategories();
     }
 
     handleSearch(searchTerm, selectedFilter, typeId, "all");
+
+    // เลื่อนหน้าจอสำหรับ mobile
+    if (isMobileDevice()) {
+      setTimeout(() => {
+        // ตรวจสอบจากข้อมูลที่ fetch มาใหม่
+        const hasCategories =
+          typeId !== "all"
+            ? fetchedCategories.some((cat) => cat.typeId.toString() === typeId)
+            : fetchedCategories.length > 0;
+
+        if (hasCategories) {
+          // ถ้ามีหมวดหมู่ย่อย เลื่อนไปหาหมวดหมู่
+          smoothScrollTo(categoriesRef.current, 100);
+        } else {
+          // ถ้าไม่มีหมวดหมู่ย่อย เลื่อนไปที่สินค้าเลย
+          smoothScrollTo(productsRef.current, 100);
+        }
+      }, 300);
+    }
   };
 
   const handleCategoryChange = (categoryId: string) => {
     setSelectedCategory(categoryId);
     setCurrentPage(1);
     handleSearch(searchTerm, selectedFilter, selectedProductType, categoryId);
+
+    // เลื่อนไปที่ส่วนสินค้าสำหรับ mobile
+    if (isMobileDevice()) {
+      setTimeout(() => {
+        smoothScrollTo(productsRef.current, 100);
+      }, 100);
+    }
   };
 
   // Improved search with debounce
@@ -1189,7 +1291,10 @@ export default function SearchPage() {
 
       <div className="container mx-auto max-w-7xl p-4 space-y-6">
         {/* Filters */}
-        <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-4 md:p-6 shadow-lg">
+        <div
+          ref={filtersRef}
+          className="bg-white/80 backdrop-blur-sm rounded-2xl p-4 md:p-6 shadow-lg"
+        >
           {/* Filter Buttons */}
           <div className="mb-6">
             <h3 className="text-sm font-medium text-gray-600 mb-3 flex items-center">
@@ -1236,7 +1341,7 @@ export default function SearchPage() {
           </div>
 
           {/* Product Types */}
-          <div className="mb-4">
+          <div ref={productTypesRef} className="mb-4">
             <h3 className="text-sm font-medium text-gray-600 mb-3 flex items-center">
               <span className="mr-2">📂</span>
               ประเภทสินค้า
@@ -1294,7 +1399,10 @@ export default function SearchPage() {
           {/* Categories */}
           {selectedProductType !== "all" &&
             getFilteredCategories().length > 0 && (
-              <div className="border-t border-gray-200 pt-4">
+              <div
+                ref={categoriesRef}
+                className="border-t border-gray-200 pt-4"
+              >
                 <h3 className="text-sm font-medium text-gray-600 mb-3 flex items-center">
                   <span className="mr-2">📁</span>
                   หมวดหมู่ย่อย
@@ -1451,7 +1559,10 @@ export default function SearchPage() {
 
         {/* Products Grid */}
         {products.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
+          <div
+            ref={productsRef}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6"
+          >
             {products.map((product) => {
               const images = getProductImages(product);
               const mainType = product.types[0]?.type;
@@ -1724,6 +1835,20 @@ export default function SearchPage() {
         {/* Bottom Spacing */}
         <div className="h-16 md:h-20"></div>
       </div>
+
+      {/* Back to Top Button - แสดงเฉพาะใน mobile และเมื่ออยู่ในส่วนสินค้า */}
+      {isInProductsSection && isMobileDevice() && (
+        <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-gray-200 p-4 z-50 shadow-lg">
+          <button
+            onClick={goBackToProductTypes}
+            className="w-full bg-gradient-to-r from-purple-500 to-blue-500 text-white py-4 px-6 rounded-2xl font-bold text-lg flex items-center justify-center gap-3 hover:from-purple-600 hover:to-blue-600 active:scale-95 transition-all duration-200 shadow-lg"
+          >
+            <ChevronUpIcon className="w-7 h-7 animate-pulse" />
+            <span>กดย้อนกลับไปเลือกประเภท</span>
+            <ChevronUpIcon className="w-7 h-7 animate-pulse" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
