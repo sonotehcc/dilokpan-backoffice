@@ -110,7 +110,7 @@ export default function EditProductPage() {
       }
 
       // Fetch types
-      const typesResponse = await fetch("/api/product-types", {
+      const typesResponse = await fetch("/api/product-types?all=true", {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -122,7 +122,7 @@ export default function EditProductPage() {
       }
 
       // Fetch categories
-      const categoriesResponse = await fetch("/api/categories", {
+      const categoriesResponse = await fetch("/api/categories?all=true", {
         headers: {
           Authorization: `Bearer ${token}`,
         },

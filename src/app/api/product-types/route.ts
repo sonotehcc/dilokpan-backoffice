@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
+    const all = searchParams.get("all") === "true";
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "10");
     const search = searchParams.get("search") || "";
@@ -36,7 +37,8 @@ export async function GET(request: NextRequest) {
     const isPopular = searchParams.get("isPopular") === "true";
     const isFeatured = searchParams.get("isFeatured") === "true";
 
-    const skip = (page - 1) * limit;
+    const skip = all ? 0 : (page - 1) * limit;
+    const take = all ? undefined : limit;
 
     // Build where condition
     const where: any = {};
@@ -81,7 +83,7 @@ export async function GET(request: NextRequest) {
       },
       orderBy: { sortOrder: "asc" },
       skip,
-      take: limit,
+      take,
     });
 
     return NextResponse.json({

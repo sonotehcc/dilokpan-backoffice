@@ -79,7 +79,7 @@ export default function CreateProductPage() {
       }
 
       // Fetch types - แก้จาก /api/types เป็น /api/product-types
-      const typesResponse = await fetch("/api/product-types", {
+      const typesResponse = await fetch("/api/product-types?all=true", {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -91,7 +91,7 @@ export default function CreateProductPage() {
       }
 
       // Fetch categories
-      const categoriesResponse = await fetch("/api/categories", {
+      const categoriesResponse = await fetch("/api/categories?all=true", {
         headers: {
           Authorization: `Bearer ${token}`,
         },
