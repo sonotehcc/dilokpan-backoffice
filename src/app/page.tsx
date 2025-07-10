@@ -1253,8 +1253,8 @@ export default function SearchPage() {
             <h1 className="text-2xl md:text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
               🔍 ค้นหาสินค้า
             </h1>
-            <p className="text-gray-600 text-sm md:text-base mt-1">
-              ค้นหาสินค้าและโปรโมชั่นในห้างสรรพสินค้าดิลกภัณฑ์
+            <p className="text-gray-600 text-sm md:text-base mt-1 whitespace-nowrap overflow-hidden text-ellipsis">
+              ค้นหาสินค้าและโปรโมชั่น
             </p>
           </div>
 
@@ -1844,7 +1844,7 @@ export default function SearchPage() {
             className="w-full bg-gradient-to-r from-purple-500 to-blue-500 text-white py-4 px-6 rounded-2xl font-bold text-lg flex items-center justify-center gap-3 hover:from-purple-600 hover:to-blue-600 active:scale-95 transition-all duration-200 shadow-lg"
           >
             <ChevronUpIcon className="w-7 h-7 animate-pulse" />
-            <span>กดย้อนกลับไปเลือกประเภท</span>
+            <span>เลื่อนขึ้น</span>
             <ChevronUpIcon className="w-7 h-7 animate-pulse" />
           </button>
         </div>
