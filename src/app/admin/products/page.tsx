@@ -79,7 +79,7 @@ interface ApiResponse {
 
 export default function Products() {
   const router = useRouter();
-  
+
   // Data states
   const [products, setProducts] = useState<Product[]>([]);
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
@@ -97,7 +97,9 @@ export default function Products() {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
+    null
+  );
   const [showInactive, setShowInactive] = useState(false);
   const [showPromotionOnly, setShowPromotionOnly] = useState(false);
   const [showPopularOnly, setShowPopularOnly] = useState(false);
@@ -114,7 +116,7 @@ export default function Products() {
 
   // Get auth token
   const getAuthToken = () => {
-    return localStorage.getItem('admin_token');
+    return localStorage.getItem("admin_token");
   };
 
   // Build query parameters
@@ -125,11 +127,12 @@ export default function Products() {
 
     if (debouncedSearchTerm) params.set("search", debouncedSearchTerm);
     if (selectedTypeId) params.set("typeId", selectedTypeId.toString());
-    if (selectedCategoryId) params.set("categoryId", selectedCategoryId.toString());
+    if (selectedCategoryId)
+      params.set("categoryId", selectedCategoryId.toString());
     if (showPromotionOnly) params.set("isPromotion", "true");
     if (showPopularOnly) params.set("isPopular", "true");
     if (showFeaturedOnly) params.set("isFeatured", "true");
-    
+
     // ใช้ isActive แทน showInactive
     params.set("isActive", (!showInactive).toString());
 
@@ -150,17 +153,17 @@ export default function Products() {
     try {
       setLoading(true);
       const token = getAuthToken();
-      
+
       if (!token) {
-        toast.error('กรุณาเข้าสู่ระบบใหม่');
-        router.push('/admin/login');
+        toast.error("กรุณาเข้าสู่ระบบใหม่");
+        router.push("/admin/login");
         return;
       }
 
       const queryParams = buildQueryParams();
       const response = await fetch(`/api/products?${queryParams}`, {
         headers: {
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -172,12 +175,12 @@ export default function Products() {
         setError("");
       } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch products');
+        throw new Error(errorData.error || "Failed to fetch products");
       }
     } catch (error) {
-      console.error('Error fetching products:', error);
-      setError(error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
-      toast.error('ไม่สามารถโหลดข้อมูลสินค้าได้');
+      console.error("Error fetching products:", error);
+      setError(error instanceof Error ? error.message : "เกิดข้อผิดพลาด");
+      toast.error("ไม่สามารถโหลดข้อมูลสินค้าได้");
     } finally {
       setLoading(false);
     }
@@ -187,11 +190,11 @@ export default function Products() {
   const fetchFilterData = async () => {
     try {
       const token = getAuthToken();
-      
+
       // Fetch product types
-      const typesResponse = await fetch('/api/product-types?all=true', {
+      const typesResponse = await fetch("/api/product-types?all=true", {
         headers: {
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -201,9 +204,9 @@ export default function Products() {
       }
 
       // Fetch categories
-      const categoriesResponse = await fetch('/api/categories?all=true', {
+      const categoriesResponse = await fetch("/api/categories?all=true", {
         headers: {
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
@@ -212,7 +215,7 @@ export default function Products() {
         setCategories(categoriesResult.data || []);
       }
     } catch (error) {
-      console.error('Error fetching filter data:', error);
+      console.error("Error fetching filter data:", error);
     }
   };
 
@@ -251,30 +254,33 @@ export default function Products() {
     try {
       const token = getAuthToken();
       const response = await fetch(`/api/products/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: {
-          'Authorization': `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
         },
       });
 
       if (response.ok) {
-        toast.success('ลบสินค้าสำเร็จ');
+        toast.success("ลบสินค้าสำเร็จ");
         fetchProducts();
       } else {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete product');
+        throw new Error(errorData.error || "Failed to delete product");
       }
     } catch (error) {
-      console.error('Error deleting product:', error);
-      toast.error('ไม่สามารถลบสินค้าได้');
+      console.error("Error deleting product:", error);
+      toast.error("ไม่สามารถลบสินค้าได้");
     }
   };
 
   const formatPrice = (price: number) => {
-    return price.toLocaleString('th-TH') + ' บาท';
+    return price.toLocaleString("th-TH") + " บาท";
   };
 
-  const calculateDiscountPercentage = (originalPrice: number, promotionPrice: number) => {
+  const calculateDiscountPercentage = (
+    originalPrice: number,
+    promotionPrice: number
+  ) => {
     const discount = ((originalPrice - promotionPrice) / originalPrice) * 100;
     return Math.round(discount);
   };
@@ -296,6 +302,93 @@ export default function Products() {
   const getAvailableCategories = () => {
     if (!selectedTypeId) return categories;
     return categories.filter((category) => category.typeId === selectedTypeId);
+  };
+
+  const handleExport = async () => {
+    try {
+      setLoading(true);
+      const token = getAuthToken();
+
+      if (!token) {
+        toast.error("กรุณาเข้าสู่ระบบใหม่");
+        return;
+      }
+
+      // ใช้ query parameters เดียวกับที่ใช้ในการ fetch
+      const queryParams = buildQueryParams();
+      const response = await fetch(`/api/products/excel/export`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.style.display = "none";
+        a.href = url;
+        a.download = `products_${new Date().toISOString().split("T")[0]}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        toast.success("Export ข้อมูลสำเร็จ");
+      } else {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Export failed");
+      }
+    } catch (error) {
+      console.error("Export error:", error);
+      toast.error("ไม่สามารถ Export ข้อมูลได้");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Import function
+  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setLoading(true);
+      const token = getAuthToken();
+
+      if (!token) {
+        toast.error("กรุณาเข้าสู่ระบบใหม่");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/products/excel/import", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        toast.success(
+          `Import สำเร็จ: อัปเดต ${result.updated} รายการ, ข้าม ${result.skipped} รายการ`
+        );
+        fetchProducts(); // Refresh data
+      } else {
+        throw new Error(result.error || "Import failed");
+      }
+    } catch (error) {
+      console.error("Import error:", error);
+      toast.error("ไม่สามารถ Import ข้อมูลได้");
+    } finally {
+      setLoading(false);
+      // Reset file input
+      event.target.value = "";
+    }
   };
 
   // Count active filters
@@ -322,7 +415,7 @@ export default function Products() {
               fill
               className="object-cover"
               onError={(e) => {
-                e.currentTarget.src = '/images/placeholder.jpg';
+                e.currentTarget.src = "/images/placeholder.jpg";
               }}
             />
           </div>
@@ -335,7 +428,7 @@ export default function Products() {
               fill
               className="object-cover"
               onError={(e) => {
-                e.currentTarget.src = '/images/placeholder.jpg';
+                e.currentTarget.src = "/images/placeholder.jpg";
               }}
             />
           </div>
@@ -348,7 +441,7 @@ export default function Products() {
               fill
               className="object-cover"
               onError={(e) => {
-                e.currentTarget.src = '/images/placeholder.jpg';
+                e.currentTarget.src = "/images/placeholder.jpg";
               }}
             />
           </div>
@@ -364,7 +457,9 @@ export default function Products() {
       <div className="flex flex-col">
         <span className="font-medium text-gray-800">{product.name}</span>
         {product.description && (
-          <span className="text-xs text-gray-500 mt-1">{product.description}</span>
+          <span className="text-xs text-gray-500 mt-1">
+            {product.description}
+          </span>
         )}
       </div>
     ),
@@ -373,7 +468,7 @@ export default function Products() {
         {/* Types */}
         {product.types.map((typeRel) => (
           <div key={typeRel.type.id} className="flex items-center gap-2">
-            <span className="text-base">{typeRel.type.emoji || '📂'}</span>
+            <span className="text-base">{typeRel.type.emoji || "📂"}</span>
             <span className="text-sm font-medium text-gray-800">
               {typeRel.type.name}
             </span>
@@ -394,9 +489,12 @@ export default function Products() {
         ))}
         {/* Categories */}
         {product.categories.map((catRel) => (
-          <div key={catRel.category.id} className="flex items-center gap-2 ml-2">
+          <div
+            key={catRel.category.id}
+            className="flex items-center gap-2 ml-2"
+          >
             <span className="text-xs text-gray-400">└</span>
-            <span className="text-sm">{catRel.category.emoji || '📁'}</span>
+            <span className="text-sm">{catRel.category.emoji || "📁"}</span>
             <span className="text-xs text-gray-600 bg-blue-50 px-2 py-1 rounded-full">
               {catRel.category.name}
             </span>
@@ -428,7 +526,12 @@ export default function Products() {
               {formatPrice(product.promotionPrice)}
             </span>
             <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded-full inline-block w-fit mt-1">
-              ลด {calculateDiscountPercentage(product.price, product.promotionPrice)}%
+              ลด{" "}
+              {calculateDiscountPercentage(
+                product.price,
+                product.promotionPrice
+              )}
+              %
             </span>
           </>
         ) : (
@@ -491,7 +594,9 @@ export default function Products() {
         <div className="flex items-center justify-center min-h-screen">
           <div className="text-center">
             <div className="text-red-500 text-4xl mb-4">❌</div>
-            <p className="text-red-600 text-lg font-semibold mb-2">เกิดข้อผิดพลาด</p>
+            <p className="text-red-600 text-lg font-semibold mb-2">
+              เกิดข้อผิดพลาด
+            </p>
             <p className="text-gray-600 mb-4">{error}</p>
             <button
               onClick={() => fetchProducts()}
@@ -517,12 +622,42 @@ export default function Products() {
                 จัดการข้อมูลสินค้าและราคา ({totalItems} รายการ)
               </p>
             </div>
-            <Button
-              onClick={() => router.push('/admin/products/create')}
-              className="bg-white text-purple-600 hover:bg-gray-100 font-semibold px-6 py-2 rounded-lg shadow-md transition-colors duration-200"
-            >
-              เพิ่มสินค้าใหม่
-            </Button>
+            <div className="flex gap-3">
+              {/* Export Button */}
+              <Button
+                onClick={handleExport}
+                className="bg-green-100 text-green-700 hover:bg-green-200 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
+                disabled={loading}
+              >
+                <span>📊</span>
+                Export Excel
+              </Button>
+
+              {/* Import Button */}
+              <div className="relative">
+                <input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={handleImport}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  disabled={loading}
+                />
+                <Button
+                  className="bg-blue-100 text-blue-700 hover:bg-blue-200 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
+                  disabled={loading}
+                >
+                  <span>📤</span>
+                  Import Excel
+                </Button>
+              </div>
+
+              <Button
+                onClick={() => router.push("/admin/products/create")}
+                className="bg-white text-purple-600 hover:bg-gray-100 font-semibold px-6 py-2 rounded-lg shadow-md transition-colors duration-200"
+              >
+                เพิ่มสินค้าใหม่
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -555,7 +690,9 @@ export default function Products() {
                 setSelectedTypeId(typeId);
                 // Reset category when type changes
                 if (selectedCategoryId && typeId) {
-                  const category = categories.find(c => c.id === selectedCategoryId);
+                  const category = categories.find(
+                    (c) => c.id === selectedCategoryId
+                  );
                   if (category && category.typeId !== typeId) {
                     setSelectedCategoryId(null);
                   }
@@ -665,12 +802,14 @@ export default function Products() {
                 )}
                 {selectedTypeId && (
                   <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    ประเภท: {productTypes.find(t => t.id === selectedTypeId)?.name}
+                    ประเภท:{" "}
+                    {productTypes.find((t) => t.id === selectedTypeId)?.name}
                   </span>
                 )}
                 {selectedCategoryId && (
                   <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                    หมวดหมู่: {categories.find(c => c.id === selectedCategoryId)?.name}
+                    หมวดหมู่:{" "}
+                    {categories.find((c) => c.id === selectedCategoryId)?.name}
                   </span>
                 )}
                 {showInactive && (
