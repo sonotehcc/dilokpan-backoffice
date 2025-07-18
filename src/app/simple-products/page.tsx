@@ -179,7 +179,7 @@ function ProductSearchContent() {
               </div>
               <Input
                 type="text"
-                placeholder="ป้อนรหัsซื้อขายหรือชื่อสินค้า..."
+                placeholder="ป้อนรหัสซื้อขายหรือชื่อสินค้า..."
                 value={searchTerm}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 className="w-full text-base md:text-lg py-3 md:py-4 pl-12 pr-20 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:ring-purple-500"

@@ -53,16 +53,19 @@ export async function GET(request: NextRequest) {
     ]);
 
     return NextResponse.json({
+      success: true,
       data: products,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
     });
   } catch (error) {
     console.error("GET /api/simple-products error:", error);
     return NextResponse.json(
-      { error: "Internal Server Error" },
+      { success: false, error: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -74,11 +77,11 @@ export async function POST(request: NextRequest) {
     // Verify authentication for admin only
     const user = verifyToken(request);
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
     if (![Role.SUPER_ADMIN, Role.ADMIN].includes(user.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
     const { code, name, unit } = await request.json();
@@ -86,7 +89,7 @@ export async function POST(request: NextRequest) {
     // Validate required fields
     if (!code || !name || !unit) {
       return NextResponse.json(
-        { error: "All fields are required" },
+        { success: false, error: "All fields are required" },
         { status: 400 }
       );
     }
@@ -98,7 +101,7 @@ export async function POST(request: NextRequest) {
 
     if (existingProduct) {
       return NextResponse.json(
-        { error: "Code already exists" },
+        { success: false, error: "Code already exists" },
         { status: 409 }
       );
     }
@@ -111,11 +114,11 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(newProduct, { status: 201 });
+    return NextResponse.json({ success: true, data: newProduct }, { status: 201 });
   } catch (error) {
     console.error("POST /api/simple-products error:", error);
     return NextResponse.json(
-      { error: "Internal Server Error" },
+      { success: false, error: "Internal Server Error" },
       { status: 500 }
     );
   }

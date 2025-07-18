@@ -19,6 +19,8 @@ interface SimpleProduct {
 export default function SimpleProducts() {
   const [products, setProducts] = useState<SimpleProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
@@ -70,8 +72,29 @@ export default function SimpleProducts() {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    // ตรวจสอบขนาดไฟล์
+    const fileSizeMB = file.size / (1024 * 1024);
+    if (fileSizeMB > 50) {
+      toast.error("ไฟล์ใหญ่เกินไป กรุณาใช้ไฟล์ที่มีขนาดไม่เกิน 50MB");
+      event.target.value = "";
+      return;
+    }
+
+    // แสดงคำเตือนสำหรับไฟล์ใหญ่
+    if (fileSizeMB > 10) {
+      const confirmed = window.confirm(
+        `ไฟล์มีขนาด ${fileSizeMB.toFixed(1)} MB อาจใช้เวลาในการประมวลผลนานกว่าปกติ\nต้องการดำเนินการต่อหรือไม่?`
+      );
+      if (!confirmed) {
+        event.target.value = "";
+        return;
+      }
+    }
+
     try {
-      setLoading(true);
+      setImporting(true);
+      setImportProgress("กำลังเตรียมข้อมูล...");
+      
       const token = getAuthToken();
 
       if (!token) {
@@ -82,6 +105,8 @@ export default function SimpleProducts() {
       const formData = new FormData();
       formData.append("file", file);
 
+      setImportProgress("กำลังส่งข้อมูลไปยังเซิร์ฟเวอร์...");
+
       const response = await fetch("/api/simple-products/import", {
         method: "POST",
         headers: {
@@ -90,21 +115,33 @@ export default function SimpleProducts() {
         body: formData,
       });
 
+      setImportProgress("กำลังประมวลผลข้อมูล...");
+
       const result = await response.json();
 
       if (response.ok) {
-        toast.success(
-          `Import สำเร็จ: เพิ่มใหม่ ${result.created} รายการ, อัปเดต ${result.updated} รายการ, ข้าม ${result.skipped} รายการ`
-        );
-        fetchProducts();
+        const message = `Import สำเร็จ! ประมวลผลทั้งหมด ${result.totalProcessed} รายการ\n` +
+                       `• เพิ่มใหม่: ${result.created} รายการ\n` +
+                       `• อัปเดต: ${result.updated} รายการ\n` +
+                       `• ข้าม: ${result.skipped} รายการ`;
+        
+        toast.success(message, { duration: 6000 });
+        
+        if (result.errors && result.errors.length > 0) {
+          console.warn("Import errors:", result.errors);
+          toast.error(`พบข้อผิดพลาด ${result.errors.length} รายการ ตรวจสอบ Console สำหรับรายละเอียด`);
+        }
+        
+        fetchProducts(); // รีเฟรชข้อมูล
       } else {
         throw new Error(result.error || "Import failed");
       }
     } catch (error) {
       console.error("Import error:", error);
-      toast.error("ไม่สามารถ Import ข้อมูลได้");
+      toast.error("ไม่สามารถ Import ข้อมูลได้ กรุณาลองใหม่อีกครั้ง");
     } finally {
-      setLoading(false);
+      setImporting(false);
+      setImportProgress("");
       event.target.value = "";
     }
   };
@@ -136,6 +173,29 @@ export default function SimpleProducts() {
     );
   }
 
+  // Import Progress Modal
+  if (importing) {
+    return (
+      <ProtectedRoute permission="manage_products">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-8 max-w-md w-mx-4">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-green-500 mx-auto mb-4"></div>
+              <h3 className="text-xl font-semibold text-gray-800 mb-2">กำลัง Import ข้อมูล</h3>
+              <p className="text-gray-600 mb-4">{importProgress}</p>
+              <div className="bg-gray-200 rounded-full h-2">
+                <div className="bg-green-500 h-2 rounded-full animate-pulse" style={{width: '100%'}}></div>
+              </div>
+              <p className="text-sm text-gray-500 mt-4">
+                กรุณารอสักครู่... อย่าปิดหน้าต่างนี้
+              </p>
+            </div>
+          </div>
+        </div>
+      </ProtectedRoute>
+    );
+  }
+
   return (
     <ProtectedRoute permission="manage_products">
       <div className="space-y-6">
@@ -147,6 +207,9 @@ export default function SimpleProducts() {
               <p className="mt-2 opacity-90">
                 ระบบค้นหาสินค้าแบบง่าย ({totalItems} รายการ)
               </p>
+              <div className="mt-2 text-sm opacity-80">
+                💡 รองรับการ Import ไฟล์ Excel ขนาดใหญ่ สูงสุด 200,000+ รายการ
+              </div>
             </div>
             <div className="flex gap-3">
               {/* Import Button */}
@@ -156,15 +219,42 @@ export default function SimpleProducts() {
                   accept=".xlsx,.xls"
                   onChange={handleImport}
                   className="absolute inset-0 opacity-0 cursor-pointer"
-                  disabled={loading}
+                  disabled={loading || importing}
+                  title="รองรับไฟล์ .xlsx, .xls ขนาดสูงสุด 50MB"
                 />
                 <Button
-                  className="bg-green-100 text-green-700 hover:bg-green-200 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
-                  disabled={loading}
+                  className={`font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2 ${
+                    importing 
+                      ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
+                      : 'bg-green-100 text-green-700 hover:bg-green-200'
+                  }`}
+                  disabled={loading || importing}
                 >
-                  <span>📤</span>
-                  Import Excel
+                  <span>{importing ? '⏳' : '📤'}</span>
+                  {importing ? 'กำลัง Import...' : 'Import Excel'}
                 </Button>
+              </div>
+            </div>
+          </div>
+          
+          {/* Import Instructions */}
+          <div className="mt-4 p-4 bg-white bg-opacity-10 rounded-lg">
+            <h4 className="font-semibold mb-2">📋 รูปแบบไฟล์ Excel ที่ต้องมี:</h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+              <div>
+                <strong>รหัสซื้อขาย</strong>
+                <br />
+                <span className="opacity-80">รหัสประจำสินค้า (ห้ามว่าง)</span>
+              </div>
+              <div>
+                <strong>ชื่อ</strong>
+                <br />
+                <span className="opacity-80">ชื่อสินค้า (ห้ามว่าง)</span>
+              </div>
+              <div>
+                <strong>หน่วย</strong>
+                <br />
+                <span className="opacity-80">หน่วยนับ เช่น ชิ้น, กิโลกรัม (ห้ามว่าง)</span>
               </div>
             </div>
           </div>
