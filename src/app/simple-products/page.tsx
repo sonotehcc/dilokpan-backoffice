@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import Input from "@/components/Input";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
@@ -12,7 +12,8 @@ interface SimpleProduct {
   unit: string;
 }
 
-export default function ProductSearch() {
+// Separate component that uses useSearchParams
+function ProductSearchContent() {
   const [products, setProducts] = useState<SimpleProduct[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -400,5 +401,21 @@ export default function ProductSearch() {
         )}
       </div>
     </div>
+  );
+}
+
+// Main page component with Suspense wrapper
+export default function ProductSearch() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-purple-500 mx-auto mb-4"></div>
+          <div className="text-gray-600 text-lg font-medium">กำลังโหลด...</div>
+        </div>
+      </div>
+    }>
+      <ProductSearchContent />
+    </Suspense>
   );
 }
