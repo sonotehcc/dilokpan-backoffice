@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
     const page = parseInt(searchParams.get("page") || "1");
-    const limit = Math.min(parseInt(searchParams.get("limit") || "20"), 100); // จำกัดไม่เกิน 100
+    const limit = parseInt(searchParams.get("limit") || "20");
     const skip = (page - 1) * limit;
 
     // Build where condition
@@ -35,10 +35,10 @@ export async function GET(request: NextRequest) {
       isActive: true,
     };
 
-    if (search.trim()) {
+    if (search) {
       where.OR = [
-        { code: { contains: search.trim(), mode: "insensitive" } },
-        { name: { contains: search.trim(), mode: "insensitive" } },
+        { code: { contains: search, mode: "insensitive" } },
+        { name: { contains: search, mode: "insensitive" } },
       ];
     }
 
@@ -47,38 +47,22 @@ export async function GET(request: NextRequest) {
         where,
         skip,
         take: limit,
-        orderBy: { updatedAt: "desc" },
-        select: {
-          id: true,
-          code: true,
-          name: true,
-          unit: true,
-          createdAt: true,
-          updatedAt: true,
-        }
+        orderBy: { createdAt: "desc" },
       }),
       prisma.simpleProduct.count({ where }),
     ]);
 
     return NextResponse.json({
-      success: true,
       data: products,
-      pagination: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-        hasNext: page < Math.ceil(total / limit),
-        hasPrev: page > 1,
-      }
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
     });
   } catch (error) {
     console.error("GET /api/simple-products error:", error);
     return NextResponse.json(
-      { 
-        error: "Internal Server Error",
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
+      { error: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -100,7 +84,7 @@ export async function POST(request: NextRequest) {
     const { code, name, unit } = await request.json();
 
     // Validate required fields
-    if (!code?.trim() || !name?.trim() || !unit?.trim()) {
+    if (!code || !name || !unit) {
       return NextResponse.json(
         { error: "All fields are required" },
         { status: 400 }
@@ -109,7 +93,7 @@ export async function POST(request: NextRequest) {
 
     // Check if code already exists
     const existingProduct = await prisma.simpleProduct.findFirst({
-      where: { code: code.trim() },
+      where: { code },
     });
 
     if (existingProduct) {
@@ -127,18 +111,11 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({
-      success: true,
-      data: newProduct,
-      message: "Product created successfully"
-    }, { status: 201 });
+    return NextResponse.json(newProduct, { status: 201 });
   } catch (error) {
     console.error("POST /api/simple-products error:", error);
     return NextResponse.json(
-      { 
-        error: "Internal Server Error",
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
+      { error: "Internal Server Error" },
       { status: 500 }
     );
   }

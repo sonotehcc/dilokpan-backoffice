@@ -5,7 +5,6 @@ import { Role } from "@prisma/client";
 import * as XLSX from "xlsx";
 
 const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
-const BATCH_SIZE = 1000; // ประมวลผลครั้งละ 1000 records
 
 // Helper function to verify JWT token
 function verifyToken(request: NextRequest) {
@@ -21,88 +20,6 @@ function verifyToken(request: NextRequest) {
   } catch (error) {
     return null;
   }
-}
-
-// Process batch with transaction
-async function processBatch(batch: any[], batchNumber: number) {
-  const results = {
-    created: 0,
-    updated: 0,
-    skipped: 0,
-    errors: [] as string[],
-  };
-
-  try {
-    // Use transaction for better performance
-    await prisma.$transaction(
-      async (tx) => {
-        for (const row of batch) {
-          try {
-            const code = row["รหัสซื้อขาย"]?.toString().trim();
-            const name = row["ชื่อ"]?.toString().trim();
-            const unit = row["หน่วย"]?.toString().trim();
-
-            if (!code || !name || !unit) {
-              results.skipped++;
-              results.errors.push(
-                `Batch ${batchNumber}: ข้อมูลไม่ครบถ้วน - รหัส: ${
-                  code || "ไม่มี"
-                }`
-              );
-              continue;
-            }
-
-            // Use upsert for better performance
-            const existingProduct = await tx.simpleProduct.findFirst({
-              where: { code },
-            });
-
-            if (existingProduct) {
-              await tx.simpleProduct.update({
-                where: { id: existingProduct.id },
-                data: {
-                  name,
-                  unit,
-                  updatedAt: new Date(),
-                },
-              });
-              results.updated++;
-            } else {
-              await tx.simpleProduct.create({
-                data: {
-                  code,
-                  name,
-                  unit,
-                },
-              });
-              results.created++;
-            }
-          } catch (error) {
-            console.error(`Error in batch ${batchNumber}:`, error);
-            results.skipped++;
-            results.errors.push(
-              `Batch ${batchNumber}: ${
-                error instanceof Error ? error.message : "Unknown error"
-              }`
-            );
-          }
-        }
-      },
-      {
-        timeout: 60000, // 60 seconds timeout for each batch
-      }
-    );
-  } catch (error) {
-    console.error(`Batch ${batchNumber} transaction failed:`, error);
-    results.errors.push(
-      `Batch ${batchNumber} transaction failed: ${
-        error instanceof Error ? error.message : "Unknown error"
-      }`
-    );
-    results.skipped += batch.length;
-  }
-
-  return results;
 }
 
 export async function POST(request: NextRequest) {
@@ -124,117 +41,76 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
-    // Check file size (limit to 100MB)
-    if (file.size > 100 * 1024 * 1024) {
-      return NextResponse.json(
-        { error: "File too large. Maximum size is 100MB" },
-        { status: 400 }
-      );
-    }
-
-    console.log(
-      `Starting import process for file: ${file.name}, size: ${(
-        file.size /
-        1024 /
-        1024
-      ).toFixed(2)} MB`
-    );
-
     // Read Excel file
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, {
-      type: "buffer",
-      cellDates: false,
-      cellNF: false,
-      cellText: false,
-    });
-
+    const workbook = XLSX.read(buffer);
     const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json(worksheet);
 
-    // Read data in streaming fashion if possible
-    const data = XLSX.utils.sheet_to_json(worksheet, {
-      defval: "",
-      blankrows: false,
-    });
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+    const errors: string[] = [];
 
-    console.log(`Total rows to process: ${data.length}`);
-
-    if (data.length > 1000000) {
-      return NextResponse.json(
-        { error: "Too many rows. Maximum is 1,000,000 rows" },
-        { status: 400 }
-      );
-    }
-
-    let totalCreated = 0;
-    let totalUpdated = 0;
-    let totalSkipped = 0;
-    const allErrors: string[] = [];
-
-    // Process in batches
-    const totalBatches = Math.ceil(data.length / BATCH_SIZE);
-    console.log(
-      `Processing ${totalBatches} batches of ${BATCH_SIZE} records each`
-    );
-
-    for (let i = 0; i < data.length; i += BATCH_SIZE) {
-      const batch = data.slice(i, i + BATCH_SIZE);
-      const batchNumber = Math.floor(i / BATCH_SIZE) + 1;
-
-      console.log(
-        `Processing batch ${batchNumber}/${totalBatches} (${batch.length} records)`
-      );
-
+    for (const row of data) {
       try {
-        const batchResult = await processBatch(batch, batchNumber);
+        const rowData = row as any;
 
-        totalCreated += batchResult.created;
-        totalUpdated += batchResult.updated;
-        totalSkipped += batchResult.skipped;
-        allErrors.push(...batchResult.errors);
+        // ตรวจสอบว่ามีข้อมูลครบ
+        const code = rowData["รหัสซื้อขาย"]?.toString().trim();
+        const name = rowData["ชื่อ"]?.toString().trim();
+        const unit = rowData["หน่วย"]?.toString().trim();
 
-        // Add small delay between batches to prevent overwhelming the database
-        if (batchNumber < totalBatches) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
+        if (!code || !name || !unit) {
+          skipped++;
+          errors.push(`ข้อมูลไม่ครบถ้วน: ${JSON.stringify(rowData)}`);
+          continue;
+        }
+
+        // ตรวจสอบว่ามีสินค้าอยู่แล้วหรือไม่
+        const existingProduct = await prisma.simpleProduct.findFirst({
+          where: { code },
+        });
+
+        if (existingProduct) {
+          // อัปเดตข้อมูลที่มีอยู่
+          await prisma.simpleProduct.update({
+            where: { id: existingProduct.id },
+            data: {
+              name,
+              unit,
+              updatedAt: new Date(),
+            },
+          });
+          updated++;
+        } else {
+          // สร้างใหม่
+          await prisma.simpleProduct.create({
+            data: {
+              code,
+              name,
+              unit,
+            },
+          });
+          created++;
         }
       } catch (error) {
-        console.error(`Batch ${batchNumber} failed:`, error);
-        totalSkipped += batch.length;
-        allErrors.push(
-          `Batch ${batchNumber} completely failed: ${
-            error instanceof Error ? error.message : "Unknown error"
-          }`
-        );
+        console.error("Error processing row:", error);
+        skipped++;
+        errors.push(`เกิดข้อผิดพลาดในแถว: ${JSON.stringify(row)}`);
       }
     }
 
-    console.log(
-      `Import completed. Created: ${totalCreated}, Updated: ${totalUpdated}, Skipped: ${totalSkipped}`
-    );
-
     return NextResponse.json({
       success: true,
-      message: "Import completed successfully",
-      created: totalCreated,
-      updated: totalUpdated,
-      skipped: totalSkipped,
-      totalProcessed: data.length,
-      errors: allErrors.slice(0, 20), // แสดงแค่ 20 error แรก
-      summary: {
-        totalBatches,
-        batchSize: BATCH_SIZE,
-        fileSize: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
-        processingTime: "Completed",
-      },
+      message: "Import completed",
+      created,
+      updated,
+      skipped,
+      errors: errors.slice(0, 10), // แสดงแค่ 10 error แรก
     });
   } catch (error) {
     console.error("Import error:", error);
-    return NextResponse.json(
-      {
-        error: "Import failed",
-        details: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Import failed" }, { status: 500 });
   }
 }
