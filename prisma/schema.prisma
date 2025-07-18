@@ -181,6 +181,22 @@ model ProductCategoryRelation {
   @@map("product_category_relations")
 }
 
+model SimpleProduct {
+  id        Int      @id @default(autoincrement())
+  code      String // รหัสบาร์โค้ด
+  name      String // ชื่อสินค้า
+  unit      String // หน่วย
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([code])
+  @@index([name])
+  @@index([isActive])
+  @@index([updatedAt])
+  @@map("simple_products")
+}
+
 enum Role {
   SUPER_ADMIN
   ADMIN

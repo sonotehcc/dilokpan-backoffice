@@ -51,21 +51,20 @@ export default function AdminLayout({
   // Helper function สำหรับตรวจสอบ permission
   const hasPermission = (permission: string) => {
     if (!admin) return false;
-    
+
     // Super Admin มีสิทธิ์ทุกอย่าง
     if (admin.role === Role.SUPER_ADMIN) return true;
-    
+
     // กำหนดสิทธิ์ตาม role
     const permissions: Record<string, string[]> = {
       ADMIN: [
         "view_dashboard",
-        "manage_departments", 
+        "manage_departments",
         "manage_categories",
-        "manage_products"
+        "manage_products",
       ],
     };
-    
-    
+
     return permissions[admin.role]?.includes(permission) || false;
   };
 
@@ -105,6 +104,13 @@ export default function AdminLayout({
       permission: "manage_products",
       emoji: "📦",
     },
+    {
+      href: "/admin/simple-products",
+      label: "สินค้าภายใน",
+      icon: CubeIcon,
+      permission: "manage_products",
+      emoji: "📦",
+    },
   ];
 
   const handleLogout = () => {
@@ -125,7 +131,7 @@ export default function AdminLayout({
       superadmin: "Super Admin",
       admin: "Admin",
       editor: "Editor",
-      viewer: "Viewer"
+      viewer: "Viewer",
     };
     return roleMap[role] || role;
   };
