@@ -12,36 +12,53 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // Performance optimizations for faster cloud builds
+  // Optimize for low memory usage
   experimental: {
-    optimizePackageImports: ['@prisma/client'],
+    // Reduce memory usage during build
+    workerThreads: false,
+    cpus: 1,
   },
-  // Reduce bundle size and build time
-  webpack: (config, { isServer }) => {
-    if (isServer) {
-      // Optimize server-side build
-      config.optimization.splitChunks = {
-        chunks: 'all',
+  // Webpack optimization for low RAM
+  webpack: (config, { dev, isServer }) => {
+    // Reduce memory usage
+    config.optimization = {
+      ...config.optimization,
+      minimize: !dev,
+      splitChunks: {
+        chunks: 'async',
+        minSize: 20000,
+        maxSize: 244000,
         cacheGroups: {
-          default: false,
-          vendors: false,
-          // Bundle prisma separately to reduce build time
-          prisma: {
-            name: 'prisma',
+          default: {
+            minChunks: 2,
+            priority: -20,
+            reuseExistingChunk: true,
+          },
+          vendor: {
+            test: /[\\/]node_modules[\\/]/,
+            name: 'vendors',
+            priority: -10,
             chunks: 'all',
-            test: /[\\/]node_modules[\\/](@prisma|prisma)[\\/]/,
-            enforce: true,
+            maxSize: 244000,
           },
         },
-      };
+      },
+    };
+
+    // Limit memory usage
+    config.stats = 'errors-warnings';
+    
+    // Disable source maps in production to save memory
+    if (!dev) {
+      config.devtool = false;
     }
+
     return config;
   },
-  // Speed up TypeScript compilation
-  typescript: {
-    // Skip type checking during build (can be done separately)
-    ignoreBuildErrors: false,
-  },
+  // Disable telemetry to save memory
+  telemetry: false,
+  // Use standalone output for smaller builds
+  output: 'standalone',
 };
 
 export default nextConfig;

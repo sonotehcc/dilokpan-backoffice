@@ -5,9 +5,12 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --no-lint",
+    "build:low-memory": "NODE_OPTIONS='--max-old-space-size=512' next build --no-lint",
+    "build:server": "NODE_OPTIONS='--max-old-space-size=1024 --max-semi-space-size=64' next build --no-lint",
     "start": "next start",
     "lint": "next lint",
-    "seed": "prisma db seed"
+    "seed": "prisma db seed",
+    "postinstall": "prisma generate"
   },
   "prisma": {
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
