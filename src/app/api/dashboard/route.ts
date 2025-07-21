@@ -5,12 +5,21 @@ const prisma = new PrismaClient();
 
 export async function GET() {
   try {
+    // กำหนดวันนี้ (เริ่มต้นและสิ้นสุดของวัน)
+    const today = new Date();
+    const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+
     // ดึงข้อมูลสถิติต่างๆ
     const [
       adminCount,
       employeeCount,
       productCount,
       departmentCount,
+      todayAdminCount,
+      todayEmployeeCount,
+      todayProductCount,
+      todayDepartmentCount,
       employeesByDepartment,
       productsByType
     ] = await Promise.all([
@@ -32,6 +41,47 @@ export async function GET() {
       // นับจำนวน Department ที่ active
       prisma.department.count({
         where: { status: 'ACTIVE' }
+      }),
+
+      // นับจำนวนที่เพิ่มขึ้นในวันนี้
+      prisma.admin.count({
+        where: { 
+          status: 'ACTIVE',
+          createdAt: {
+            gte: startOfDay,
+            lt: endOfDay
+          }
+        }
+      }),
+
+      prisma.employee.count({
+        where: { 
+          status: 'ACTIVE',
+          createdAt: {
+            gte: startOfDay,
+            lt: endOfDay
+          }
+        }
+      }),
+
+      prisma.product.count({
+        where: { 
+          isActive: true,
+          createdAt: {
+            gte: startOfDay,
+            lt: endOfDay
+          }
+        }
+      }),
+
+      prisma.department.count({
+        where: { 
+          status: 'ACTIVE',
+          createdAt: {
+            gte: startOfDay,
+            lt: endOfDay
+          }
+        }
       }),
       
       // พนักงานตามแผนก
@@ -99,8 +149,8 @@ export async function GET() {
         name: "ผู้ดูแลระบบ",
         value: adminCount.toString(),
         icon: "UsersIcon",
-        change: "+0%", // คำนวณจากข้อมูลเดือนที่แล้วได้ถ้าต้องการ
-        changeType: "neutral",
+        change: `+${todayAdminCount} วันนี้`,
+        changeType: "positive",
         bgColor: "bg-gradient-to-r from-blue-500 to-blue-600",
         textColor: "text-blue-600"
       },
@@ -108,8 +158,8 @@ export async function GET() {
         name: "พนักงาน",
         value: employeeCount.toString(),
         icon: "UserGroupIcon",
-        change: "+0%",
-        changeType: "neutral",
+        change: `+${todayEmployeeCount} วันนี้`,
+        changeType: "positive",
         bgColor: "bg-gradient-to-r from-green-500 to-green-600",
         textColor: "text-green-600"
       },
@@ -117,8 +167,8 @@ export async function GET() {
         name: "สินค้า",
         value: productCount.toString(),
         icon: "CubeIcon",
-        change: "+0%",
-        changeType: "neutral",
+        change: `+${todayProductCount} วันนี้`,
+        changeType: "positive",
         bgColor: "bg-gradient-to-r from-purple-500 to-purple-600",
         textColor: "text-purple-600"
       },
@@ -126,8 +176,8 @@ export async function GET() {
         name: "แผนก",
         value: departmentCount.toString(),
         icon: "BuildingOfficeIcon",
-        change: "+0%",
-        changeType: "neutral",
+        change: `+${todayDepartmentCount} วันนี้`,
+        changeType: "positive",
         bgColor: "bg-gradient-to-r from-orange-500 to-orange-600",
         textColor: "text-orange-600"
       }

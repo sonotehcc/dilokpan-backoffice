@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
-import { ChevronUpIcon } from '@heroicons/react/24/outline';
+import { ChevronUpIcon } from "@heroicons/react/24/outline";
 
 // Import Swiper styles
 import "swiper/css";
@@ -1627,7 +1627,7 @@ export default function SearchPage() {
                             delay: 3000,
                             disableOnInteraction: true,
                           }}
-                          className="h-48 md:h-64 rounded-2xl overflow-hidden shadow-lg"
+                          className="h-56 md:h-72 lg:h-80 rounded-2xl overflow-hidden shadow-lg"
                         >
                           {images
                             .filter(
@@ -1636,31 +1636,38 @@ export default function SearchPage() {
                             )
                             .map((image, index) => (
                               <SwiperSlide key={index}>
-                                <div className="relative h-full">
+                                <div className="relative h-full w-full bg-gradient-to-br from-gray-100 to-gray-200">
                                   <img
                                     src={image.src}
                                     alt={image.title}
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full object-contain bg-white rounded-2xl shadow-inner"
+                                    style={{
+                                      objectFit: "contain",
+                                      padding: "8px",
+                                    }}
                                     onError={(e) => {
                                       // หากรูปโหลดไม่ได้ ให้ซ่อน slide นี้
                                       e.currentTarget.style.display = "none";
                                     }}
                                   />
 
+                                  {/* Gradient Overlay for better text visibility */}
+                                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20 rounded-2xl pointer-events-none"></div>
+
                                   {/* Badge */}
                                   <div
-                                    className={`absolute top-3 md:top-4 right-3 md:right-4 ${image.badgeColor} text-white px-2 md:px-3 py-1 md:py-2 rounded-full font-bold text-xs md:text-sm shadow-lg`}
+                                    className={`absolute top-3 md:top-4 right-3 md:right-4 ${image.badgeColor} text-white px-3 md:px-4 py-2 md:py-3 rounded-full font-bold text-xs md:text-sm shadow-xl backdrop-blur-sm`}
                                   >
                                     {image.badge}
                                   </div>
 
                                   {/* Title */}
-                                  <div className="absolute bottom-3 md:bottom-4 left-3 md:left-4 bg-black/70 text-white px-3 md:px-4 py-1 md:py-2 rounded-lg md:rounded-xl font-medium text-sm md:text-lg">
+                                  <div className="absolute bottom-3 md:bottom-4 left-3 md:left-4 bg-black/80 backdrop-blur-sm text-white px-3 md:px-4 py-2 md:py-3 rounded-xl font-medium text-sm md:text-base shadow-xl border border-white/20">
                                     {image.title}
                                   </div>
 
                                   {/* Counter */}
-                                  <div className="absolute top-3 md:top-4 left-3 md:left-4 bg-white/80 text-gray-800 px-2 md:px-3 py-1 rounded-full font-bold text-xs md:text-sm">
+                                  <div className="absolute top-3 md:top-4 left-3 md:left-4 bg-white/90 backdrop-blur-sm text-gray-800 px-3 md:px-4 py-2 md:py-3 rounded-full font-bold text-xs md:text-sm shadow-xl border border-gray-200">
                                     {index + 1} /{" "}
                                     {
                                       images.filter(
@@ -1669,6 +1676,17 @@ export default function SearchPage() {
                                           "/images/placeholder-product.png"
                                       ).length
                                     }
+                                  </div>
+
+                                  {/* Image Type Indicator */}
+                                  <div className="absolute bottom-3 md:bottom-4 right-3 md:right-4 bg-blue-500/80 backdrop-blur-sm text-white px-2 md:px-3 py-1 md:py-2 rounded-lg font-medium text-xs md:text-sm shadow-lg">
+                                    {image.src.includes("product")
+                                      ? "📦 สินค้า"
+                                      : image.src.includes("label")
+                                      ? "🏷️ ป้าย"
+                                      : image.src.includes("promotion")
+                                      ? "🎁 โปรโมชั่น"
+                                      : "📷 รูปภาพ"}
                                   </div>
                                 </div>
                               </SwiperSlide>
@@ -1681,12 +1699,12 @@ export default function SearchPage() {
                         ).length > 1 && (
                           <>
                             <button
-                              className={`swiper-button-prev-${product.id} absolute left-2 md:left-4 top-1/2 transform -translate-y-1/2 z-10 bg-white/90 hover:bg-white text-gray-800 rounded-full w-10 h-10 md:w-12 md:h-12 flex items-center justify-center shadow-lg text-lg md:text-xl font-bold transition-all active:scale-95`}
+                              className={`swiper-button-prev-${product.id} absolute left-2 md:left-4 top-1/2 transform -translate-y-1/2 z-20 bg-white/95 backdrop-blur-sm hover:bg-white text-gray-800 rounded-full w-12 h-12 md:w-14 md:h-14 flex items-center justify-center shadow-xl text-xl md:text-2xl font-bold transition-all duration-200 active:scale-95 border-2 border-white/50 hover:border-white/80`}
                             >
                               ‹
                             </button>
                             <button
-                              className={`swiper-button-next-${product.id} absolute right-2 md:right-4 top-1/2 transform -translate-y-1/2 z-10 bg-white/90 hover:bg-white text-gray-800 rounded-full w-10 h-10 md:w-12 md:h-12 flex items-center justify-center shadow-lg text-lg md:text-xl font-bold transition-all active:scale-95`}
+                              className={`swiper-button-next-${product.id} absolute right-2 md:right-4 top-1/2 transform -translate-y-1/2 z-20 bg-white/95 backdrop-blur-sm hover:bg-white text-gray-800 rounded-full w-12 h-12 md:w-14 md:h-14 flex items-center justify-center shadow-xl text-xl md:text-2xl font-bold transition-all duration-200 active:scale-95 border-2 border-white/50 hover:border-white/80`}
                             >
                               ›
                             </button>
@@ -1695,17 +1713,24 @@ export default function SearchPage() {
 
                         {/* Pagination */}
                         <div
-                          className={`swiper-pagination-${product.id} flex justify-center space-x-2 md:space-x-3 mt-3 md:mt-4`}
+                          className={`swiper-pagination-${product.id} absolute bottom-4 left-1/2 transform -translate-x-1/2 z-20`}
                         ></div>
                       </div>
                     )}
 
                     {/* ถ้าไม่มีรูป แสดง placeholder แทน */}
                     {!hasRealImages && (
-                      <div className="h-48 md:h-64 rounded-2xl bg-gray-100 flex items-center justify-center shadow-lg">
-                        <div className="text-center text-gray-400">
-                          <div className="text-4xl md:text-5xl mb-2">📷</div>
-                          <p className="text-sm">ไม่มีรูปสินค้า</p>
+                      <div className="h-56 md:h-72 lg:h-80 rounded-2xl bg-gradient-to-br from-gray-100 via-gray-50 to-gray-200 flex items-center justify-center shadow-lg border-2 border-dashed border-gray-300">
+                        <div className="text-center text-gray-400 p-8">
+                          <div className="text-5xl md:text-6xl mb-4 opacity-50">
+                            📷
+                          </div>
+                          <p className="text-sm md:text-base font-medium">
+                            ไม่มีรูปสินค้า
+                          </p>
+                          <p className="text-xs md:text-sm mt-2 opacity-75">
+                            รูปภาพจะแสดงที่นี่
+                          </p>
                         </div>
                       </div>
                     )}

@@ -36,10 +36,44 @@ export async function GET(request: NextRequest) {
     };
 
     if (search) {
-      where.OR = [
-        { code: { contains: search, mode: "insensitive" } },
-        { name: { contains: search, mode: "insensitive" } },
-      ];
+      // Clean search term - remove special characters and normalize spaces
+      const cleanSearch = search
+        .trim()
+        .replace(/[=\s]+/g, " ")
+        .trim();
+
+      // Split search into words for partial matching
+      const searchWords = cleanSearch
+        .split(/\s+/)
+        .filter((word) => word.length > 0);
+
+      const searchConditions = [];
+
+      // Search for exact phrase (original approach)
+      searchConditions.push(
+        { code: { contains: search.trim(), mode: "insensitive" } },
+        { name: { contains: search.trim(), mode: "insensitive" } },
+        { code: { contains: cleanSearch, mode: "insensitive" } },
+        { name: { contains: cleanSearch, mode: "insensitive" } }
+      );
+
+      // Search for individual words (new approach for partial matching)
+      if (searchWords.length > 1) {
+        searchConditions.push(
+          {
+            AND: searchWords.map((word) => ({
+              code: { contains: word, mode: "insensitive" },
+            })),
+          },
+          {
+            AND: searchWords.map((word) => ({
+              name: { contains: word, mode: "insensitive" },
+            })),
+          }
+        );
+      }
+
+      where.OR = searchConditions;
     }
 
     const [products, total] = await Promise.all([
@@ -77,11 +111,17 @@ export async function POST(request: NextRequest) {
     // Verify authentication for admin only
     const user = verifyToken(request);
     if (!user) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
     if (![Role.SUPER_ADMIN, Role.ADMIN].includes(user.role)) {
-      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+      return NextResponse.json(
+        { success: false, error: "Forbidden" },
+        { status: 403 }
+      );
     }
 
     const { code, name, unit } = await request.json();
@@ -114,7 +154,10 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, data: newProduct }, { status: 201 });
+    return NextResponse.json(
+      { success: true, data: newProduct },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/simple-products error:", error);
     return NextResponse.json(
