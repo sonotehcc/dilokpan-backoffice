@@ -20,20 +20,44 @@ export async function GET(request: NextRequest) {
 
     // Search by name
     if (search) {
-      where.OR = [
-        {
-          name: {
-            contains: search,
-            mode: "insensitive",
+      // Clean search term - remove special characters and normalize spaces
+      const cleanSearch = search
+        .trim()
+        .replace(/[=\s]+/g, " ")
+        .trim();
+
+      // Split search into words for partial matching
+      const searchWords = cleanSearch
+        .split(/\s+/)
+        .filter((word) => word.length > 0);
+
+      const searchConditions = [];
+
+      // Search for exact phrase (original approach)
+      searchConditions.push(
+        { code: { contains: search.trim(), mode: "insensitive" } },
+        { name: { contains: search.trim(), mode: "insensitive" } },
+        { code: { contains: cleanSearch, mode: "insensitive" } },
+        { name: { contains: cleanSearch, mode: "insensitive" } }
+      );
+
+      // Search for individual words (new approach for partial matching)
+      if (searchWords.length > 1) {
+        searchConditions.push(
+          {
+            AND: searchWords.map((word) => ({
+              code: { contains: word, mode: "insensitive" },
+            })),
           },
-        },
-        {
-          code: {
-            contains: search,
-            mode: "insensitive",
-          },
-        },
-      ];
+          {
+            AND: searchWords.map((word) => ({
+              name: { contains: word, mode: "insensitive" },
+            })),
+          }
+        );
+      }
+
+      where.OR = searchConditions;
     }
 
     // Filter by type
