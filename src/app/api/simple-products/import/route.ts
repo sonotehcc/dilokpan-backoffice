@@ -52,7 +52,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Initialize progress
-    console.log('Initializing progress for session:', sessionId);
     setProgress(sessionId, 0, "กำลังอ่านไฟล์ Excel...");
 
     // Read Excel file
@@ -61,7 +60,6 @@ export async function POST(request: NextRequest) {
     const worksheet = workbook.Sheets[workbook.SheetNames[0]];
     const data = XLSX.utils.sheet_to_json(worksheet);
 
-    console.log(`Starting import process for ${data.length} rows`);
     setProgress(sessionId, 5, `พบข้อมูล ${data.length} รายการ กำลังเตรียมประมวลผล...`);
 
     if (data.length === 0) {
@@ -69,10 +67,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "ไฟล์ว่างเปล่า" }, { status: 400 });
     }
 
-    // เตือนถ้าข้อมูลเยอะมาก
-    if (data.length > 100000) {
-      console.log(`Large dataset detected: ${data.length} rows`);
-    }
+    // เตือนถ้าข้อมูลเยอะมาก - removed console.log for production
 
     let created = 0;
     let updated = 0;
@@ -87,7 +82,6 @@ export async function POST(request: NextRequest) {
       const progressPercent = Math.round(10 + (i / data.length) * 85); // 10-95% for processing
       
       setProgress(sessionId, progressPercent, `กำลังประมวลผล batch ${batchNumber}/${totalBatches} (${progressPercent}%)`);
-      console.log(`Processing batch ${batchNumber}/${totalBatches} (${batch.length} items) - ${progressPercent}%`);
 
       // เตรียมข้อมูลสำหรับ batch
       const validItems: Array<{code: string, name: string, unit: string, price?: number, memberPrice?: number}> = [];
@@ -205,12 +199,10 @@ export async function POST(request: NextRequest) {
 
           const currentPercent = Math.round(10 + ((i + batch.length) / data.length) * 85);
           setProgress(sessionId, currentPercent, `เสร็จสิ้น batch ${batchNumber}/${totalBatches} (+${validItems.length} รายการ)`);
-          console.log(`Batch ${batchNumber} completed: +${validItems.length} items`);
           break; // Success, exit retry loop
           
         } catch (error) {
           retryCount++;
-          console.error(`Error in batch ${batchNumber} (attempt ${retryCount}):`, error);
           
           if (retryCount >= maxRetries) {
             skipped += validItems.length;
@@ -221,13 +213,10 @@ export async function POST(request: NextRequest) {
           } else {
             // Wait before retry
             await new Promise(resolve => setTimeout(resolve, 1000 * retryCount));
-            console.log(`Retrying batch ${batchNumber}...`);
           }
         }
       }
     }
-
-    console.log(`Import completed: created=${created}, updated=${updated}, skipped=${skipped}`);
 
     const result = {
       success: true,
@@ -244,7 +233,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
-    console.error("Import error:", error);
     // Set error progress if sessionId exists
     try {
       const formData = await request.formData();

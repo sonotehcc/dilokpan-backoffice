@@ -75,25 +75,18 @@ export default function SimpleProducts() {
   // Progress tracking with Server-Sent Events
   const trackProgress = (sessionId: string) => {
     const token = getAuthToken();
-    console.log('Starting progress tracking for session:', sessionId);
     
     const eventSource = new EventSource(
       `/api/simple-products/import-progress?sessionId=${sessionId}&token=${encodeURIComponent(token || '')}`
     );
 
-    eventSource.onopen = () => {
-      console.log('SSE connection opened');
-    };
-
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        console.log('Progress update:', data);
         setImportPercent(data.progress);
         setImportProgress(data.message);
         
         if (data.completed) {
-          console.log('Import completed:', data);
           eventSource.close();
           setImporting(false);
           
@@ -109,7 +102,6 @@ export default function SimpleProducts() {
             toast.success(message, { duration: 6000 });
             
             if (result.errors && result.errors.length > 0) {
-              console.warn("Import errors:", result.errors);
               toast.error(`พบข้อผิดพลาด ${result.errors.length} รายการ ตรวจสอบ Console สำหรับรายละเอียด`);
             }
             
@@ -117,12 +109,13 @@ export default function SimpleProducts() {
           }
         }
       } catch (error) {
-        console.error('Error parsing SSE data:', error);
+        // Silent error handling for production
+        setImporting(false);
+        toast.error('เกิดข้อผิดพลาดในการติดตามความคืบหน้า');
       }
     };
 
-    eventSource.onerror = (error) => {
-      console.error('SSE error:', error);
+    eventSource.onerror = () => {
       eventSource.close();
       setImporting(false);
       toast.error('เกิดข้อผิดพลาดในการติดตามความคืบหน้า');

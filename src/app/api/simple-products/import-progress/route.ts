@@ -13,7 +13,6 @@ const progressStore = new Map<string, {
 }>();
 
 export function setProgress(sessionId: string, progress: number, message: string, completed = false, result?: any) {
-  console.log(`Setting progress for ${sessionId}:`, { progress, message, completed });
   progressStore.set(sessionId, { progress, message, completed, result });
 }
 
