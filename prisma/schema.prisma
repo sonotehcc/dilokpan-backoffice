@@ -186,6 +186,7 @@ model SimpleProduct {
   code      String // รหัสบาร์โค้ด
   name      String // ชื่อสินค้า
   unit      String // หน่วย
+  price     Decimal? @db.Decimal(10, 2) // ราคา
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

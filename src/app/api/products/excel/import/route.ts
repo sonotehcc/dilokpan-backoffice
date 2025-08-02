@@ -1,24 +1,24 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-import * as XLSX from 'xlsx';
-import jwt from 'jsonwebtoken';
+import { NextRequest, NextResponse } from "next/server";
+import { PrismaClient } from "@prisma/client";
+import * as XLSX from "xlsx";
+import jwt from "jsonwebtoken";
 
 const prisma = new PrismaClient();
 
 export async function POST(request: NextRequest) {
   try {
     // Authentication check
-    const token = request.headers.get('authorization')?.replace('Bearer ', '');
+    const token = request.headers.get("authorization")?.replace("Bearer ", "");
     if (!token) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Get file from form data
     const formData = await request.formData();
-    const file = formData.get('file') as File;
+    const file = formData.get("file") as File;
 
     if (!file) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+      return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
     // Read file
@@ -29,15 +29,27 @@ export async function POST(request: NextRequest) {
     const data = XLSX.utils.sheet_to_json(worksheet);
 
     let updated = 0;
+    let created = 0;
     let skipped = 0;
     const errors: string[] = [];
+
+    // Helper function to generate slug
+    const generateSlug = (name: string, code: string) => {
+      const slug = name
+        .toLowerCase()
+        .replace(/\s+/g, "-") // แปลง space เป็น -
+        .replace(/[^\u0E00-\u0E7Fa-z0-9\-]/g, "") // เก็บเฉพาะตัวอักษรไทย อังกฤษ ตัวเลข และ -
+        .replace(/-+/g, "-") // ลด - ที่ซ้ำกัน
+        .replace(/^-+|-+$/g, "");
+      return `${slug}-${Date.now()}` || code.toLowerCase();
+    };
 
     for (const row of data) {
       try {
         const rowData = row as any;
-        
+
         // ตรวจสอบว่ามีรหัสสินค้า
-        const productCode = rowData['รหัสสินค้า']?.toString().trim();
+        const productCode = rowData["รหัสสินค้า"]?.toString().trim();
         if (!productCode) {
           skipped++;
           continue;
@@ -48,90 +60,138 @@ export async function POST(request: NextRequest) {
           where: { code: productCode },
         });
 
-        if (!existingProduct) {
-          skipped++;
-          errors.push(`รหัสสินค้า ${productCode} ไม่พบในระบบ`);
-          continue;
+        // เตรียมข้อมูลสำหรับอัปเดตหรือสร้างใหม่
+        const productData: any = {};
+
+        // ประมวลผลข้อมูลจาก Excel
+        if (rowData["ชื่อสินค้า"]) {
+          productData.name = rowData["ชื่อสินค้า"].toString().trim();
         }
 
-        // เตรียมข้อมูลสำหรับอัปเดต
-        const updateData: any = {};
-
-        // อัปเดตเฉพาะฟิลด์ที่มีข้อมูล
-        if (rowData['ชื่อสินค้า']) {
-          updateData.name = rowData['ชื่อสินค้า'].toString().trim();
+        if (rowData["คำอธิบาย"]) {
+          productData.description = rowData["คำอธิบาย"].toString().trim();
         }
 
-        if (rowData['คำอธิบาย']) {
-          updateData.description = rowData['คำอธิบาย'].toString().trim();
-        }
-
-        if (rowData['ราคาปกติ']) {
-          const price = parseFloat(rowData['ราคาปกติ'].toString());
+        if (rowData["ราคาปกติ"]) {
+          const price = parseFloat(rowData["ราคาปกติ"].toString());
           if (!isNaN(price) && price >= 0) {
-            updateData.price = price;
+            productData.price = price;
           }
         }
 
-        if (rowData['ราคาสมาชิก']) {
-          const memberPrice = parseFloat(rowData['ราคาสมาชิก'].toString());
+        if (rowData["ราคาสมาชิก"]) {
+          const memberPrice = parseFloat(rowData["ราคาสมาชิก"].toString());
           if (!isNaN(memberPrice) && memberPrice >= 0) {
-            updateData.memberPrice = memberPrice;
-          } else if (rowData['ราคาสมาชิก'] === '') {
-            updateData.memberPrice = null;
+            productData.memberPrice = memberPrice;
+          } else if (rowData["ราคาสมาชิก"] === "") {
+            productData.memberPrice = null;
           }
         }
 
-        if (rowData['ราคาโปรโมชั่น']) {
-          const promotionPrice = parseFloat(rowData['ราคาโปรโมชั่น'].toString());
+        if (rowData["ราคาโปรโมชั่น"]) {
+          const promotionPrice = parseFloat(
+            rowData["ราคาโปรโมชั่น"].toString()
+          );
           if (!isNaN(promotionPrice) && promotionPrice >= 0) {
-            updateData.promotionPrice = promotionPrice;
-          } else if (rowData['ราคาโปรโมชั่น'] === '') {
-            updateData.promotionPrice = null;
+            productData.promotionPrice = promotionPrice;
+          } else if (rowData["ราคาโปรโมชั่น"] === "") {
+            productData.promotionPrice = null;
           }
         }
 
-        if (rowData['หน่วย']) {
-          updateData.unit = rowData['หน่วย'].toString().trim();
+        if (rowData["หน่วย"]) {
+          productData.unit = rowData["หน่วย"].toString().trim();
         }
 
-        if (rowData['เงื่อนไขโปรโมชั่น']) {
-          updateData.conditionPromotion = rowData['เงื่อนไขโปรโมชั่น'].toString().trim();
+        if (rowData["เงื่อนไขโปรโมชั่น"]) {
+          productData.conditionPromotion = rowData["เงื่อนไขโปรโมชั่น"]
+            .toString()
+            .trim();
         }
 
-        if (rowData['รูปสินค้าหลัก']) {
-          updateData.productImage = rowData['รูปสินค้าหลัก'].toString().trim();
+        if (rowData["รูปสินค้าหลัก"]) {
+          productData.productImage = rowData["รูปสินค้าหลัก"].toString().trim();
         }
 
-        if (rowData['รูปป้ายราคา']) {
-          updateData.labelImage = rowData['รูปป้ายราคา'].toString().trim();
+        if (rowData["รูปป้ายราคา"]) {
+          productData.labelImage = rowData["รูปป้ายราคา"].toString().trim();
         }
 
-        if (rowData['รูปโปรโมชั่น']) {
-          updateData.promotionImage = rowData['รูปโปรโมชั่น'].toString().trim();
+        if (rowData["รูปโปรโมชั่น"]) {
+          productData.promotionImage = rowData["รูปโปรโมชั่น"]
+            .toString()
+            .trim();
         }
 
-        if (rowData['สถานะ']) {
-          const status = rowData['สถานะ'].toString().trim();
-          updateData.isActive = status === 'ใช้งาน';
+        if (rowData["สถานะ"]) {
+          const status = rowData["สถานะ"].toString().trim();
+          productData.isActive = status === "ใช้งาน";
         }
 
-        // อัปเดตข้อมูลสินค้า
-        if (Object.keys(updateData).length > 0) {
-          await prisma.product.update({
-            where: { code: productCode },
+        if (existingProduct) {
+          // อัปเดตสินค้าที่มีอยู่แล้ว
+          if (Object.keys(productData).length > 0) {
+            await prisma.product.update({
+              where: { code: productCode },
+              data: {
+                ...productData,
+                updatedAt: new Date(),
+              },
+            });
+            updated++;
+          } else {
+            skipped++;
+          }
+        } else {
+          // สร้างสินค้าใหม่
+          const productName = productData.name || `สินค้า ${productCode}`;
+          const productPrice = productData.price || 0;
+
+          // ตรวจสอบข้อมูลที่จำเป็นสำหรับการสร้างสินค้าใหม่
+          if (!productName || productPrice < 0) {
+            skipped++;
+            errors.push(
+              `รหัสสินค้า ${productCode}: ข้อมูลไม่ครบถ้วนสำหรับการสร้างสินค้าใหม่`
+            );
+            continue;
+          }
+
+          // สร้าง slug ที่ไม่ซ้ำ
+          let baseSlug = generateSlug(productName, productCode);
+          let slug = baseSlug;
+          let counter = 1;
+
+          // ตรวจสอบว่า slug ซ้ำหรือไม่
+          while (await prisma.product.findUnique({ where: { slug } })) {
+            slug = `${baseSlug}-${counter}`;
+            counter++;
+          }
+
+          await prisma.product.create({
             data: {
-              ...updateData,
-              updatedAt: new Date(),
+              code: productCode,
+              name: productName,
+              slug,
+              price: productPrice,
+              description: productData.description || null,
+              memberPrice: productData.memberPrice || null,
+              promotionPrice: productData.promotionPrice || null,
+              unit: productData.unit || null,
+              conditionPromotion: productData.conditionPromotion || null,
+              productImage: productData.productImage || null,
+              labelImage: productData.labelImage || null,
+              promotionImage: productData.promotionImage || null,
+              isActive:
+                productData.isActive !== undefined
+                  ? productData.isActive
+                  : true,
+              sortOrder: 0,
             },
           });
-          updated++;
-        } else {
-          skipped++;
+          created++;
         }
-
       } catch (error) {
-        console.error('Error processing row:', error);
+        console.error("Error processing row:", error);
         skipped++;
         errors.push(`เกิดข้อผิดพลาดในแถว: ${JSON.stringify(row)}`);
       }
@@ -139,16 +199,16 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Import completed',
+      message: "Import completed",
       updated,
+      created,
       skipped,
       errors: errors.slice(0, 10), // แสดงแค่ 10 error แรก
     });
-
   } catch (error) {
-    console.error('Import error:', error);
+    console.error("Import error:", error);
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }
