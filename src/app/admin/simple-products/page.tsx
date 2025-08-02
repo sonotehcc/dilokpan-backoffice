@@ -285,9 +285,6 @@ export default function SimpleProducts() {
               <p className="mt-2 opacity-90">
                 ระบบค้นหาสินค้าแบบง่าย ({totalItems} รายการ)
               </p>
-              <div className="mt-2 text-sm opacity-80">
-                💡 รองรับการ Import ไฟล์ Excel ขนาดใหญ่ สูงสุด 200,000+ รายการ
-              </div>
             </div>
             <div className="flex gap-3">
               {/* Import Button */}
