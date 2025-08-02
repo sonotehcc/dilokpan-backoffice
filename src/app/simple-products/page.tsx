@@ -10,6 +10,8 @@ interface SimpleProduct {
   code: string;
   name: string;
   unit: string;
+  price: number | null;
+  memberPrice: number | null;
 }
 
 // Separate component that uses useSearchParams
@@ -26,6 +28,17 @@ function ProductSearchContent() {
   const itemsPerPage = 20;
 
   const searchParams = useSearchParams();
+
+  // Format price helper
+  const formatPrice = useCallback((price: number | null) => {
+    if (price === null || price === undefined) return '-';
+    return new Intl.NumberFormat('th-TH', {
+      style: 'currency',
+      currency: 'THB',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(price);
+  }, []);
 
   useEffect(() => {
     const query = searchParams.get("q");
@@ -166,7 +179,7 @@ function ProductSearchContent() {
             🔍 ค้นหาสินค้า
           </h1>
           <p className="text-gray-600 text-sm md:text-lg">
-            ค้นหาสินค้าด้วยรหัสซื้อขายหรือชื่อสินค้า
+            ค้นหาสินค้าด้วยบาร์โค้ดหรือชื่อสินค้า
           </p>
         </div>
 
@@ -179,7 +192,7 @@ function ProductSearchContent() {
               </div>
               <Input
                 type="text"
-                placeholder="ป้อนรหัสซื้อขายหรือชื่อสินค้า..."
+                placeholder="ป้อนบาร์โค้ดหรือชื่อสินค้า..."
                 value={searchTerm}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 className="w-full text-base md:text-lg py-3 md:py-4 pl-12 pr-20 rounded-xl border-2 border-purple-200 focus:border-purple-500 focus:ring-purple-500"
@@ -238,7 +251,7 @@ function ProductSearchContent() {
                         {/* Code Section with Copy Button */}
                         <div>
                           <div className="text-xs md:text-sm text-gray-500 mb-2">
-                            รหัสซื้อขาย
+                            บาร์โค้ด
                           </div>
                           <div className="flex items-center justify-between bg-gray-50 rounded-lg p-3">
                             <div className="font-mono text-base md:text-lg font-semibold text-purple-600 flex-1 break-all">
@@ -246,10 +259,10 @@ function ProductSearchContent() {
                             </div>
                             <button
                               onClick={() =>
-                                copyToClipboard(product.code, "รหัสซื้อขาย")
+                                copyToClipboard(product.code, "บาร์โค้ด")
                               }
                               className="ml-2 bg-purple-100 hover:bg-purple-200 text-purple-700 p-2 rounded-lg transition-colors duration-200 flex-shrink-0"
-                              title="คัดลอกรหัสซื้อขาย"
+                              title="คัดลอกบาร์โค้ด"
                             >
                               <svg
                                 className="w-4 h-4"
@@ -311,12 +324,35 @@ function ProductSearchContent() {
                           </div>
                         </div>
 
+                        {/* Price Sections */}
+                        <div className="grid grid-cols-2 gap-3">
+                          {/* Regular Price */}
+                          <div>
+                            <div className="text-xs md:text-sm text-gray-500 mb-2">
+                              ราคาปกติ
+                            </div>
+                            <div className="bg-orange-50 text-orange-800 px-3 py-2 rounded-lg text-sm md:text-base font-semibold text-center">
+                              💰 {formatPrice(product.price)}
+                            </div>
+                          </div>
+
+                          {/* Member Price */}
+                          <div>
+                            <div className="text-xs md:text-sm text-gray-500 mb-2">
+                              ราคาสมาชิก
+                            </div>
+                            <div className="bg-green-50 text-green-800 px-3 py-2 rounded-lg text-sm md:text-base font-semibold text-center">
+                              🎫 {formatPrice(product.memberPrice)}
+                            </div>
+                          </div>
+                        </div>
+
                         {/* Quick Copy All Button for Mobile */}
                         <div className="pt-2 border-t border-gray-100">
                           <button
                             onClick={() =>
                               copyToClipboard(
-                                `รหัส: ${product.code}\nชื่อ: ${product.name}\nหน่วย: ${product.unit}`,
+                                `บาร์โค้ด: ${product.code}\nชื่อ: ${product.name}\nหน่วย: ${product.unit}\nราคาปกติ: ${formatPrice(product.price)}\nราคาสมาชิก: ${formatPrice(product.memberPrice)}`,
                                 "ข้อมูลทั้งหมด"
                               )
                             }
@@ -395,7 +431,7 @@ function ProductSearchContent() {
               เริ่มค้นหาสินค้า
             </h3>
             <p className="text-gray-600 text-sm md:text-base px-4">
-              ใส่รหัสซื้อขายหรือชื่อสินค้าในช่องค้นหาด้านบน
+              ใส่บาร์โค้ดหรือชื่อสินค้าในช่องค้นหาด้านบน
             </p>
           </div>
         )}
