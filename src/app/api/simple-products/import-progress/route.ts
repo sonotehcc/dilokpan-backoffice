@@ -1,28 +1,9 @@
 import { NextRequest } from "next/server";
 import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
+import { getProgress, clearProgress } from "@/lib/progress-store";
 
 const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
-
-// Global progress store (in production, use Redis or similar)
-const progressStore = new Map<string, {
-  progress: number;
-  message: string;
-  completed: boolean;
-  result?: any;
-}>();
-
-export function setProgress(sessionId: string, progress: number, message: string, completed = false, result?: any) {
-  progressStore.set(sessionId, { progress, message, completed, result });
-}
-
-export function getProgress(sessionId: string) {
-  return progressStore.get(sessionId);
-}
-
-export function clearProgress(sessionId: string) {
-  progressStore.delete(sessionId);
-}
 
 
 export async function GET(request: NextRequest) {

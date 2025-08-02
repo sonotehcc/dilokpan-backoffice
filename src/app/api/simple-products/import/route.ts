@@ -3,7 +3,7 @@ import prisma from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
 import * as XLSX from "xlsx";
-import { setProgress } from "../import-progress/route";
+import { setProgress } from "@/lib/progress-store";
 
 const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
 const BATCH_SIZE = 500; // ลดขนาด batch เพื่อหลีกเลี่ยง timeout
