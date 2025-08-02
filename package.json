@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "NODE_OPTIONS='--max-old-space-size=4096' next build --no-lint",
-    "build:prod": "NODE_OPTIONS='--max-old-space-size=8192' next build --no-lint",
+    "build": "NODE_OPTIONS='--max-old-space-size=4096 --max-semi-space-size=512' next build --no-lint",
+    "build:prod": "NODE_OPTIONS='--max-old-space-size=8192 --max-semi-space-size=1024' next build --no-lint",
+    "build:low-mem": "NODE_OPTIONS='--max-old-space-size=2048 --max-semi-space-size=256 --optimize-for-size' next build --no-lint",
     "start": "next start",
     "lint": "next lint",
     "seed": "prisma db seed"

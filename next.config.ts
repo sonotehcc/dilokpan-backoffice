@@ -19,21 +19,43 @@ const nextConfig: NextConfig = {
   // Reduce memory usage during build
   webpack: (config, { dev, isServer }) => {
     if (!dev && !isServer) {
+      // Disable source maps for production to save memory
+      config.devtool = false;
+      
       config.optimization = {
         ...config.optimization,
+        // Reduce memory usage
+        minimize: true,
         splitChunks: {
-          ...config.optimization?.splitChunks,
+          chunks: 'all',
+          minSize: 20000,
+          maxSize: 244000, // Smaller chunks
           cacheGroups: {
-            ...config.optimization?.splitChunks?.cacheGroups,
             vendor: {
               test: /[\\/]node_modules[\\/]/,
               name: 'vendors',
               chunks: 'all',
-              maxSize: 500000, // 500KB chunks
+              priority: 10,
+              maxSize: 200000,
+            },
+            xlsx: {
+              test: /[\\/]node_modules[\\/]xlsx[\\/]/,
+              name: 'xlsx',
+              chunks: 'all',
+              priority: 20,
+            },
+            aws: {
+              test: /[\\/]node_modules[\\/]@aws-sdk[\\/]/,
+              name: 'aws-sdk',
+              chunks: 'all',
+              priority: 20,
             },
           },
         },
       };
+      
+      // Reduce concurrent processing
+      config.parallelism = 1;
     }
     return config;
   },
