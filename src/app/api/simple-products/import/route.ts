@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       console.log(`Processing batch ${batchNumber}/${totalBatches} (${batch.length} items)`);
 
       // เตรียมข้อมูลสำหรับ batch
-      const validItems: Array<{code: string, name: string, unit: string, price?: number}> = [];
+      const validItems: Array<{code: string, name: string, unit: string, price?: number, memberPrice?: number}> = [];
       
       for (const row of batch) {
         try {
@@ -108,7 +108,16 @@ export async function POST(request: NextRequest) {
             }
           }
 
-          validItems.push({ code, name, unit, price });
+          // ประมวลผลราคาสมาชิก (optional)
+          let memberPrice: number | undefined;
+          if (rowData["ราคาสมาชิก"]) {
+            const memberPriceValue = parseFloat(rowData["ราคาสมาชิก"].toString());
+            if (!isNaN(memberPriceValue) && memberPriceValue >= 0) {
+              memberPrice = memberPriceValue;
+            }
+          }
+
+          validItems.push({ code, name, unit, price, memberPrice });
         } catch (error) {
           skipped++;
           if (errors.length < 50) {
@@ -136,8 +145,8 @@ export async function POST(request: NextRequest) {
           );
 
           // แยกข้อมูลที่ต้อง create และ update
-          const toCreate: Array<{code: string, name: string, unit: string, price?: number}> = [];
-          const toUpdate: Array<{id: number, name: string, unit: string, price?: number}> = [];
+          const toCreate: Array<{code: string, name: string, unit: string, price?: number, memberPrice?: number}> = [];
+          const toUpdate: Array<{id: number, name: string, unit: string, price?: number, memberPrice?: number}> = [];
 
           for (const item of validItems) {
             const existingId = existingCodeMap.get(item.code);
@@ -146,7 +155,8 @@ export async function POST(request: NextRequest) {
                 id: existingId,
                 name: item.name,
                 unit: item.unit,
-                price: item.price
+                price: item.price,
+                memberPrice: item.memberPrice
               });
             } else {
               toCreate.push(item);
@@ -169,6 +179,7 @@ export async function POST(request: NextRequest) {
                 name: item.name, 
                 unit: item.unit,
                 price: item.price,
+                memberPrice: item.memberPrice,
                 updatedAt: new Date()
               }
             });
