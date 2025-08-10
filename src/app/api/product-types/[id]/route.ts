@@ -97,7 +97,7 @@ export async function PUT(
   }
 }
 
-// PATCH /api/product-types/[id] - Soft delete/restore ประเภทสินค้า
+// PATCH /api/product-types/[id] - Update specific fields ประเภทสินค้า
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -111,6 +111,7 @@ export async function PATCH(
     }
 
     const id = parseInt(params.id);
+    const body = await request.json();
 
     // ตรวจสอบว่ามี product type นี้อยู่หรือไม่
     const existingProductType = await prisma.productType.findUnique({
@@ -127,21 +128,52 @@ export async function PATCH(
       );
     }
 
-    // ลบ product type จริงๆ
-    await prisma.productType.delete({
+    // Update specific fields only
+    const updateData: any = {};
+    
+    if (body.isActive !== undefined) {
+      updateData.isActive = body.isActive;
+    }
+    
+    if (body.sortOrder !== undefined) {
+      updateData.sortOrder = body.sortOrder;
+    }
+
+    // ถ้าไม่มีข้อมูลที่จะอัปเดต
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "No data to update",
+        },
+        { status: 400 }
+      );
+    }
+
+    const updatedProductType = await prisma.productType.update({
       where: { id },
+      data: updateData,
+      include: {
+        _count: {
+          select: {
+            categories: true,
+            products: true
+          }
+        }
+      }
     });
 
     return NextResponse.json({
       success: true,
-      message: "Product type deleted successfully",
+      message: "Product type updated successfully",
+      data: updatedProductType
     });
   } catch (error) {
-    console.error("Error deleting product type:", error);
+    console.error("Error updating product type:", error);
     return NextResponse.json(
       {
         success: false,
-        error: "Failed to delete product type",
+        error: "Failed to update product type",
       },
       { status: 500 }
     );

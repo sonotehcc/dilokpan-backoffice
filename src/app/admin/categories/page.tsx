@@ -53,7 +53,7 @@ export default function Categories() {
   const [view, setView] = useState<"types" | "categories">("types");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Search & Filter states
   const [searchTerm, setSearchTerm] = useState("");
@@ -62,6 +62,50 @@ export default function Categories() {
   const [filterPopular, setFilterPopular] = useState(false);
   const [filterFeatured, setFilterFeatured] = useState(false);
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
+
+  // Handle reorder from Table component
+  const handleReorder = async (reorderedData: any[]) => {
+    console.log('handleReorder called with:', reorderedData);
+    try {
+      // Determine type from current view
+      const type = view === "types" ? 'productType' : 'category';
+      const endpoint = type === 'productType' ? 'product-types' : 'categories';
+      
+      console.log('View type:', type, 'Endpoint:', endpoint);
+      
+      // Re-assign sortOrder starting from 1 for active items
+      const activeItems = reorderedData.filter(item => item.original?.isActive);
+      console.log('Active items to reorder:', activeItems);
+      
+      const updatePromises = activeItems.map((item, index) => {
+        console.log(`Updating item ${item.original.id} to sortOrder ${index + 1}`);
+        return fetch(`/api/${endpoint}/${item.original.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('admin_token')}`
+          },
+          body: JSON.stringify({
+            sortOrder: index + 1
+          })
+        });
+      });
+
+      await Promise.all(updatePromises);
+      
+      // Refresh data
+      if (type === 'productType') {
+        await fetchProductTypes();
+      } else {
+        await fetchCategories();
+      }
+      
+      toast.success('เปลี่ยนตำแหน่งเรียบร้อยแล้ว');
+    } catch (error) {
+      console.error('Error updating sort order:', error);
+      toast.error('เกิดข้อผิดพลาดในการเปลี่ยนตำแหน่ง');
+    }
+  };
 
   // Debounce search term
   useEffect(() => {
@@ -260,6 +304,7 @@ export default function Categories() {
     filterPopular,
     filterFeatured,
     selectedTypeId,
+    itemsPerPage,
   ]);
 
   // Reset page when filters change
@@ -272,10 +317,12 @@ export default function Categories() {
     filterPopular,
     filterFeatured,
     selectedTypeId,
+    itemsPerPage,
   ]);
 
   // Table headers
   const typeHeaders = [
+    { key: "sort_order", label: "ลำดับ", hideOnMobile: false },
     { key: "emoji", label: "ไอคอน", hideOnMobile: false },
     { key: "name", label: "ชื่อประเภท", hideOnMobile: false },
     { key: "description", label: "รายละเอียด", hideOnMobile: true },
@@ -286,6 +333,7 @@ export default function Categories() {
   ];
 
   const categoryHeaders = [
+    { key: "sort_order", label: "ลำดับ", hideOnMobile: false },
     { key: "emoji", label: "ไอคอน", hideOnMobile: false },
     { key: "name", label: "ชื่อหมวดหมู่", hideOnMobile: false },
     { key: "type_name", label: "ประเภทสินค้า", hideOnMobile: true },
@@ -297,81 +345,89 @@ export default function Categories() {
 
   // Prepare table data
   const prepareTypeData = (types: ProductType[]) => {
-    return types.map((type) => ({
-      id: type.id,
-      emoji: type.emoji || "📦",
-      name: type.name,
-      description: type.description || "-",
-      status: (
-        <span
-          className={`px-2 py-1 rounded-full text-xs font-medium ${
-            type.isActive
-              ? "bg-green-100 text-green-800"
-              : "bg-red-100 text-red-800"
-          }`}
-        >
-          {type.isActive ? "ใช้งาน" : "ปิดใช้งาน"}
-        </span>
-      ),
-      badges: (
-        <div className="flex gap-1">
-          {type.isPopular && (
-            <span className="px-2 py-1 bg-red-100 text-red-800 rounded-full text-xs">
-              🔥 ยอดนิยม
-            </span>
-          )}
-          {type.isFeatured && (
-            <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs">
-              ⭐ แนะนำ
-            </span>
-          )}
-        </div>
-      ),
-      categories_count: type._count?.categories || 0,
-      created_date: new Date(type.createdAt).toLocaleDateString("th-TH"),
-      original: type,
-    }));
+    return types.map((type) => {
+
+      return {
+        id: type.id,
+        original: type, // Add original data for drag and drop
+        sort_order: type.sortOrder,
+        emoji: type.emoji || "📦",
+        name: type.name,
+        description: type.description || "-",
+        status: (
+          <span
+            className={`px-2 py-1 rounded-full text-xs font-medium ${
+              type.isActive
+                ? "bg-green-100 text-green-800"
+                : "bg-red-100 text-red-800"
+            }`}
+          >
+            {type.isActive ? "ใช้งาน" : "ปิดใช้งาน"}
+          </span>
+        ),
+        badges: (
+          <div className="flex gap-1">
+            {type.isPopular && (
+              <span className="px-2 py-1 bg-red-100 text-red-800 rounded-full text-xs">
+                🔥 ยอดนิยม
+              </span>
+            )}
+            {type.isFeatured && (
+              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs">
+                ⭐ แนะนำ
+              </span>
+            )}
+          </div>
+        ),
+        categories_count: type._count?.categories || 0,
+        created_date: new Date(type.createdAt).toLocaleDateString("th-TH"),
+      };
+    });
   };
 
   const prepareCategoryData = (categories: Category[]) => {
-    return categories.map((category) => ({
-      id: category.id,
-      emoji: category.emoji || "📁",
-      name: category.name,
-      type_name: category.type?.name || "-",
-      description: category.description || "-",
-      status: (
-        <span
-          className={`px-2 py-1 rounded-full text-xs font-medium ${
-            category.isActive
-              ? "bg-green-100 text-green-800"
-              : "bg-red-100 text-red-800"
-          }`}
-        >
-          {category.isActive ? "ใช้งาน" : "ปิดใช้งาน"}
-        </span>
-      ),
-      badges: (
-        <div className="flex gap-1">
-          {category.isPopular && (
-            <span className="px-2 py-1 bg-red-100 text-red-800 rounded-full text-xs">
-              🔥 ยอดนิยม
-            </span>
-          )}
-          {category.isFeatured && (
-            <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs">
-              ⭐ แนะนำ
-            </span>
-          )}
-        </div>
-      ),
-      created_date: new Date(category.createdAt).toLocaleDateString("th-TH"),
-      original: category,
-    }));
+    return categories.map((category) => {
+
+      return {
+        id: category.id,
+        original: category, // Add original data for drag and drop
+        sort_order: category.sortOrder,
+        emoji: category.emoji || "📁",
+        name: category.name,
+        type_name: category.type?.name || "-",
+        description: category.description || "-",
+        status: (
+          <span
+            className={`px-2 py-1 rounded-full text-xs font-medium ${
+              category.isActive
+                ? "bg-green-100 text-green-800"
+                : "bg-red-100 text-red-800"
+            }`}
+          >
+            {category.isActive ? "ใช้งาน" : "ปิดใช้งาน"}
+          </span>
+        ),
+        badges: (
+          <div className="flex gap-1">
+            {category.isPopular && (
+              <span className="px-2 py-1 bg-red-100 text-red-800 rounded-full text-xs">
+                🔥 ยอดนิยม
+              </span>
+            )}
+            {category.isFeatured && (
+              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs">
+                ⭐ แนะนำ
+              </span>
+            )}
+          </div>
+        ),
+        created_date: new Date(category.createdAt).toLocaleDateString("th-TH"),
+      };
+    });
   };
 
   // Table actions
-  const renderActions = (item: any, index: number) => {
+  const renderActions = (item: any) => {
     const isType = view === "types";
     const data = item.original;
 
@@ -547,9 +603,7 @@ export default function Categories() {
     toast(
       (t) => (
         <div className="flex flex-col gap-3">
-          <span>
-            ต้องการลบประเภทสินค้า "{type.name}" หรือไม่?
-          </span>
+          <span>ต้องการลบประเภทสินค้า "{type.name}" หรือไม่?</span>
           <div className="flex gap-2">
             <button
               onClick={async () => {
@@ -605,9 +659,7 @@ export default function Categories() {
     toast(
       (t) => (
         <div className="flex flex-col gap-3">
-          <span>
-            ต้องการลบหมวดหมู่ "{category.name}" หรือไม่?
-          </span>
+          <span>ต้องการลบหมวดหมู่ "{category.name}" หรือไม่?</span>
           <div className="flex gap-2">
             <button
               onClick={async () => {
@@ -654,6 +706,51 @@ export default function Categories() {
         duration: 10000,
       }
     );
+  };
+
+
+
+
+
+
+
+
+  // Reset sort order for active items
+  const resetSortOrder = async (type: 'productType' | 'category') => {
+    try {
+      const items = type === 'productType' ? productTypes : categories;
+      const activeItems = items.filter(item => item.isActive);
+      
+      // Sort by current sortOrder and assign new consecutive numbers
+      activeItems.sort((a, b) => a.sortOrder - b.sortOrder);
+      
+      const updatePromises = activeItems.map((item, index) =>
+        fetch(`/api/${type === 'productType' ? 'product-types' : 'categories'}/${item.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('admin_token')}`
+          },
+          body: JSON.stringify({
+            sortOrder: index + 1
+          })
+        })
+      );
+
+      await Promise.all(updatePromises);
+      
+      // Refresh data
+      if (type === 'productType') {
+        await fetchProductTypes();
+      } else {
+        await fetchCategories();
+      }
+      
+      toast.success(`จัดเรียงลำดับ${type === 'productType' ? 'ประเภทสินค้า' : 'หมวดหมู่'}ใหม่เรียบร้อยแล้ว`);
+    } catch (error) {
+      console.error('Error resetting sort order:', error);
+      toast.error('เกิดข้อผิดพลาดในการจัดเรียงลำดับใหม่');
+    }
   };
 
   // Clear filters
@@ -735,6 +832,26 @@ export default function Categories() {
               )}
             </div>
 
+            {/* Per Page Selector */}
+            <div className="flex items-center gap-2">
+              <label className="text-sm text-gray-600 whitespace-nowrap">แสดง:</label>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(parseInt(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+              <span className="text-sm text-gray-600 whitespace-nowrap">รายการ</span>
+            </div>
+
             {/* Add Button */}
             <Button
               onClick={view === "types" ? handleAddType : handleAddCategory}
@@ -800,6 +917,14 @@ export default function Categories() {
               <span className="text-sm">⭐ เฉพาะแนะนำ</span>
             </label>
 
+            {/* Reset Sort Order */}
+            <Button
+              onClick={() => resetSortOrder(view === "types" ? 'productType' : 'category')}
+              className="bg-yellow-100 text-yellow-700 hover:bg-yellow-200 px-3 py-1 text-sm"
+            >
+              📊 จัดเรียงใหม่
+            </Button>
+
             {/* Clear Filters */}
             {(searchTerm ||
               debouncedSearchTerm ||
@@ -831,6 +956,9 @@ export default function Categories() {
           onPageChange={setCurrentPage}
           itemsPerPage={itemsPerPage}
           mobileCard={true}
+          enableDragDrop={true}
+          dragHandle={true}
+          onReorder={handleReorder}
         />
 
         {/* Type Form Modal */}

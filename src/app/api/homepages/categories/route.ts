@@ -6,12 +6,16 @@ const prisma = new PrismaClient();
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
-    const typeId = searchParams.get('typeId');
+    const typeIds = searchParams.getAll('typeId');
 
     const categories = await prisma.category.findMany({
       where: {
         isActive: true,
-        ...(typeId && { typeId: parseInt(typeId) })
+        ...(typeIds.length > 0 && { 
+          typeId: { 
+            in: typeIds.map(id => parseInt(id)).filter(id => !isNaN(id))
+          }
+        })
       },
       orderBy: [
         { isPopular: 'desc' },

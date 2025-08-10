@@ -32,6 +32,8 @@ export async function POST(request: NextRequest) {
     let created = 0;
     let skipped = 0;
     const errors: string[] = [];
+    let linkedTypes = 0;
+    let linkedCategories = 0;
 
     // Helper function to generate slug
     const generateSlug = (name: string, code: string) => {
@@ -128,9 +130,66 @@ export async function POST(request: NextRequest) {
           productData.isActive = status === "ใช้งาน";
         }
 
+        // ประมวลผลประเภทสินค้าและหมวดหมู่สินค้า
+        const productTypeIds: number[] = [];
+        const categoryIds: number[] = [];
+
+        // ประมวลผลประเภทสินค้า
+        if (rowData["ประเภทสินค้า"]) {
+          const productTypeNames = rowData["ประเภทสินค้า"]
+            .toString()
+            .split(",")
+            .map((name: string) => name.trim())
+            .filter((name: string) => name.length > 0);
+
+          for (const typeName of productTypeNames) {
+            const existingType = await prisma.productType.findFirst({
+              where: {
+                name: {
+                  equals: typeName,
+                  mode: "insensitive",
+                },
+                isActive: true,
+              },
+            });
+
+            if (existingType) {
+              productTypeIds.push(existingType.id);
+              linkedTypes++;
+            }
+          }
+        }
+
+        // ประมวลผลหมวดหมู่สินค้า
+        if (rowData["หมวดหมู่สินค้า"]) {
+          const categoryNames = rowData["หมวดหมู่สินค้า"]
+            .toString()
+            .split(",")
+            .map((name: string) => name.trim())
+            .filter((name: string) => name.length > 0);
+
+          for (const categoryName of categoryNames) {
+            const existingCategory = await prisma.category.findFirst({
+              where: {
+                name: {
+                  equals: categoryName,
+                  mode: "insensitive",
+                },
+                isActive: true,
+              },
+            });
+
+            if (existingCategory) {
+              categoryIds.push(existingCategory.id);
+              linkedCategories++;
+            }
+          }
+        }
+
         if (existingProduct) {
           // อัปเดตสินค้าที่มีอยู่แล้ว
-          if (Object.keys(productData).length > 0) {
+          if (Object.keys(productData).length > 0 || productTypeIds.length > 0 || categoryIds.length > 0) {
+            // อัปเดตข้อมูลสินค้า
             await prisma.product.update({
               where: { code: productCode },
               data: {
@@ -138,6 +197,37 @@ export async function POST(request: NextRequest) {
                 updatedAt: new Date(),
               },
             });
+
+            // จัดการการเชื่อมโยงประเภทสินค้า
+            if (productTypeIds.length > 0) {
+              // ลบการเชื่อมโยงเดิม
+              await prisma.productTypeRelation.deleteMany({
+                where: { productId: existingProduct.id },
+              });
+              // เพิ่มการเชื่อมโยงใหม่
+              await prisma.productTypeRelation.createMany({
+                data: productTypeIds.map(typeId => ({
+                  productId: existingProduct.id,
+                  typeId: typeId,
+                })),
+              });
+            }
+
+            // จัดการการเชื่อมโยงหมวดหมู่สินค้า
+            if (categoryIds.length > 0) {
+              // ลบการเชื่อมโยงเดิม
+              await prisma.productCategoryRelation.deleteMany({
+                where: { productId: existingProduct.id },
+              });
+              // เพิ่มการเชื่อมโยงใหม่
+              await prisma.productCategoryRelation.createMany({
+                data: categoryIds.map(categoryId => ({
+                  productId: existingProduct.id,
+                  categoryId: categoryId,
+                })),
+              });
+            }
+
             updated++;
           } else {
             skipped++;
@@ -167,7 +257,7 @@ export async function POST(request: NextRequest) {
             counter++;
           }
 
-          await prisma.product.create({
+          const newProduct = await prisma.product.create({
             data: {
               code: productCode,
               name: productName,
@@ -188,6 +278,26 @@ export async function POST(request: NextRequest) {
               sortOrder: 0,
             },
           });
+
+          // เชื่อมโยงกับประเภทสินค้า
+          if (productTypeIds.length > 0) {
+            await prisma.productTypeRelation.createMany({
+              data: productTypeIds.map(typeId => ({
+                productId: newProduct.id,
+                typeId: typeId,
+              })),
+            });
+          }
+
+          // เชื่อมโยงกับหมวดหมู่สินค้า
+          if (categoryIds.length > 0) {
+            await prisma.productCategoryRelation.createMany({
+              data: categoryIds.map(categoryId => ({
+                productId: newProduct.id,
+                categoryId: categoryId,
+              })),
+            });
+          }
           created++;
         }
       } catch (error) {
@@ -203,6 +313,8 @@ export async function POST(request: NextRequest) {
       updated,
       created,
       skipped,
+      linkedTypes,
+      linkedCategories,
       errors: errors.slice(0, 10), // แสดงแค่ 10 error แรก
     });
   } catch (error) {

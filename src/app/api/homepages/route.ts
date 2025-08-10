@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "12");
     const search = searchParams.get("search") || "";
-    const typeId = searchParams.get("typeId");
+    const typeIds = searchParams.getAll("typeId"); // รองรับ multiple typeId
     const categoryId = searchParams.get("categoryId");
     const filter = searchParams.get("filter"); // 'new', 'promotion', 'all'
 
@@ -60,13 +60,21 @@ export async function GET(request: NextRequest) {
       where.OR = searchConditions;
     }
 
-    // Filter by type
-    if (typeId && typeId !== "all") {
-      where.types = {
-        some: {
-          typeId: parseInt(typeId),
-        },
-      };
+    // Filter by type (รองรับ multiple types)
+    if (typeIds && typeIds.length > 0 && !typeIds.includes("all")) {
+      const validTypeIds = typeIds
+        .filter(id => id && id !== "all" && !isNaN(parseInt(id)))
+        .map(id => parseInt(id));
+      
+      if (validTypeIds.length > 0) {
+        where.types = {
+          some: {
+            typeId: {
+              in: validTypeIds,
+            },
+          },
+        };
+      }
     }
 
     // Filter by category

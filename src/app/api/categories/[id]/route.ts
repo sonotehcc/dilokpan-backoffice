@@ -94,7 +94,7 @@ export async function PUT(
   }
 }
 
-// PATCH /api/categories/[id] - Soft delete/restore หมวดหมู่สินค้า
+// PATCH /api/categories/[id] - Update specific fields หมวดหมู่สินค้า
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -108,6 +108,7 @@ export async function PATCH(
     }
 
     const id = parseInt(params.id);
+    const body = await request.json();
 
     // ตรวจสอบว่ามี category นี้อยู่หรือไม่
     const existingCategory = await prisma.category.findUnique({
@@ -124,21 +125,47 @@ export async function PATCH(
       );
     }
 
-    // ลบ category จริงๆ
-    await prisma.category.delete({
+    // Update specific fields only
+    const updateData: any = {};
+    
+    if (body.isActive !== undefined) {
+      updateData.isActive = body.isActive;
+    }
+    
+    if (body.sortOrder !== undefined) {
+      updateData.sortOrder = body.sortOrder;
+    }
+
+    // ถ้าไม่มีข้อมูลที่จะอัปเดต
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "No data to update",
+        },
+        { status: 400 }
+      );
+    }
+
+    const updatedCategory = await prisma.category.update({
       where: { id },
+      data: updateData,
+      include: {
+        type: true
+      }
     });
 
     return NextResponse.json({
       success: true,
-      message: "Category deleted successfully",
+      message: "Category updated successfully",
+      data: updatedCategory
     });
 
   } catch (error) {
-    console.error('Error deleting category:', error);
+    console.error('Error updating category:', error);
     return NextResponse.json({ 
       success: false,
-      error: 'Failed to delete category' 
+      error: 'Failed to update category' 
     }, { status: 500 });
   }
 }
