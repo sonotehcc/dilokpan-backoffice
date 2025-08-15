@@ -139,69 +139,70 @@ export default function SearchPage() {
   // ฟังก์ชันแสดง modal ถามว่าต้องการเลื่อนลงไหม
   const showScrollConfirmDialog = (categories: Category[], selectedTypes: string[]): Promise<boolean> => {
     return new Promise((resolve) => {
-      // สร้าง modal element
-      const modal = document.createElement('div');
-      modal.className = 'fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4';
+      // // สร้าง modal element
+      // const modal = document.createElement('div');
+      // modal.className = 'fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4';
       
-      const typeNames = selectedTypes.includes('all') 
-        ? 'ทั้งหมด'
-        : selectedTypes.map(id => {
-            const type = productTypes.find(t => t.id.toString() === id);
-            return type?.name || id;
-          }).join(', ');
+      // const typeNames = selectedTypes.includes('all') 
+      //   ? 'ทั้งหมด'
+      //   : selectedTypes.map(id => {
+      //       const type = productTypes.find(t => t.id.toString() === id);
+      //       return type?.name || id;
+      //     }).join(', ');
       
-      const hasCategories = categories.length > 0;
-      const nextSection = hasCategories ? 'หมวดหมู่ย่อย' : 'สินค้า';
+      // const hasCategories = categories.length > 0;
+      // const nextSection = hasCategories ? 'หมวดหมู่ย่อย' : 'สินค้า';
       
-      modal.innerHTML = `
-        <div class="bg-white rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl">
-          <div class="text-center mb-6">
-            <div class="text-4xl mb-3">🎯</div>
-            <h3 class="text-lg font-bold text-gray-800 mb-2">เลือกประเภทสินค้าแล้ว</h3>
-            <div class="bg-purple-100 text-purple-800 px-3 py-2 rounded-lg text-sm font-medium mb-4">
-              ${typeNames}
-            </div>
-            <p class="text-gray-600 text-sm">ต้องการเลื่อนลงไปดู${nextSection}ต่อไหม?</p>
-          </div>
+      // modal.innerHTML = `
+      //   <div class="bg-white rounded-2xl p-6 max-w-sm w-full mx-4 shadow-2xl">
+      //     <div class="text-center mb-6">
+      //       <div class="text-4xl mb-3">🎯</div>
+      //       <h3 class="text-lg font-bold text-gray-800 mb-2">เลือกประเภทสินค้าแล้ว</h3>
+      //       <div class="bg-purple-100 text-purple-800 px-3 py-2 rounded-lg text-sm font-medium mb-4">
+      //         ${typeNames}
+      //       </div>
+      //       <p class="text-gray-600 text-sm">ต้องการเลื่อนลงไปดู${nextSection}ต่อไหม?</p>
+      //     </div>
           
-          <div class="flex gap-3">
-            <button id="scrollYes" class="flex-1 bg-gradient-to-r from-green-500 to-green-600 text-white py-3 px-4 rounded-xl font-bold hover:from-green-600 hover:to-green-700 transition-all duration-200">
-              ✅ เลื่อนลง
-            </button>
-            <button id="scrollNo" class="flex-1 bg-gradient-to-r from-gray-500 to-gray-600 text-white py-3 px-4 rounded-xl font-bold hover:from-gray-600 hover:to-gray-700 transition-all duration-200">
-              🏠 อยู่ที่นี่
-            </button>
-          </div>
-        </div>
-      `;
+      //     <div class="flex gap-3">
+      //       <button id="scrollYes" class="flex-1 bg-gradient-to-r from-green-500 to-green-600 text-white py-3 px-4 rounded-xl font-bold hover:from-green-600 hover:to-green-700 transition-all duration-200">
+      //         ✅ เลื่อนลง
+      //       </button>
+      //       <button id="scrollNo" class="flex-1 bg-gradient-to-r from-gray-500 to-gray-600 text-white py-3 px-4 rounded-xl font-bold hover:from-gray-600 hover:to-gray-700 transition-all duration-200">
+      //         🏠 อยู่ที่นี่
+      //       </button>
+      //     </div>
+      //   </div>
+      // `;
       
-      document.body.appendChild(modal);
+      // document.body.appendChild(modal);
       
-      // Event listeners
-      const yesBtn = modal.querySelector('#scrollYes');
-      const noBtn = modal.querySelector('#scrollNo');
+      // // Event listeners
+      // const yesBtn = modal.querySelector('#scrollYes');
+      // const noBtn = modal.querySelector('#scrollNo');
       
-      const cleanup = () => {
-        document.body.removeChild(modal);
-      };
+      // const cleanup = () => {
+      //   document.body.removeChild(modal);
+      // };
       
-      yesBtn?.addEventListener('click', () => {
-        cleanup();
-        resolve(true);
-      });
+      // yesBtn?.addEventListener('click', () => {
+      //   cleanup();
+      //   resolve(true);
+      // });
       
-      noBtn?.addEventListener('click', () => {
-        cleanup();
-        resolve(false);
-      });
+      // noBtn?.addEventListener('click', () => {
+      //   cleanup();
+      //   resolve(false);
+      // });
       
-      // Click outside to close (default: no scroll)
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-          cleanup();
-          resolve(false);
-        }
-      });
+      // // Click outside to close (default: no scroll)
+      // modal.addEventListener('click', (e) => {
+      //   if (e.target === modal) {
+      //     cleanup();
+      //     resolve(false);
+      //   }
+      // });
+      resolve(true);
     });
   };
 
