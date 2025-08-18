@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get("limit") || "12");
     const search = searchParams.get("search") || "";
     const typeIds = searchParams.getAll("typeId"); // รองรับ multiple typeId
-    const categoryId = searchParams.get("categoryId");
+    const categoryIds = searchParams.getAll("categoryId"); // รองรับ multiple categoryId
     const filter = searchParams.get("filter"); // 'new', 'promotion', 'all'
 
     const skip = (page - 1) * limit;
@@ -77,13 +77,32 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Filter by category
-    if (categoryId && categoryId !== "all") {
-      where.categories = {
-        some: {
-          categoryId: parseInt(categoryId),
-        },
-      };
+    // Filter by category (รองรับ multiple categories โดยใช้ intersection)
+    if (categoryIds && categoryIds.length > 0 && !categoryIds.includes("all")) {
+      const validCategoryIds = categoryIds
+        .filter(id => id && id !== "all" && !isNaN(parseInt(id)))
+        .map(id => parseInt(id));
+      
+      if (validCategoryIds.length > 0) {
+        if (validCategoryIds.length === 1) {
+          // ถ้ามี category เดียว ใช้ some (เดิม)
+          where.categories = {
+            some: {
+              categoryId: validCategoryIds[0],
+            },
+          };
+        } else {
+          // ถ้ามีหลาย categories ใช้ intersection logic
+          // สินค้าจะต้องมีทุก categories ที่ระบุ
+          where.AND = validCategoryIds.map(categoryId => ({
+            categories: {
+              some: {
+                categoryId: categoryId,
+              },
+            },
+          }));
+        }
+      }
     }
 
     // Filter by condition
@@ -99,6 +118,9 @@ export async function GET(request: NextRequest) {
       where.promotionPrice = {
         not: null,
       };
+    } else if (filter === "popular") {
+      // ถูกชัวร์ ขายก็รวย (สินค้าที่เป็น popular)
+      where.isPopular = true;
     }
 
     // Get total count

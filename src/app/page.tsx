@@ -52,6 +52,7 @@ interface Product {
   promotionImage?: string;
   slug: string;
   createdAt: string;
+  isPopular?: boolean;
   types: Array<{
     type: ProductType;
   }>;
@@ -87,7 +88,7 @@ export default function SearchPage() {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedFilter, setSelectedFilter] = useState<string>("all"); // 'all', 'new', 'promotion'
   const [selectedProductTypes, setSelectedProductTypes] = useState<string[]>(["all"]);
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(["all"]);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Data States
@@ -210,7 +211,7 @@ export default function SearchPage() {
   const goBackToProductTypes = () => {
     // รีเซ็ตตัวกรอง
     setSelectedProductTypes(["all"]);
-    setSelectedCategory("all");
+    setSelectedCategories(["all"]);
     setSelectedFilter("all");
     setSearchTerm("");
     setCurrentPage(1);
@@ -221,7 +222,7 @@ export default function SearchPage() {
     }, 100);
 
     // โหลดข้อมูลใหม่
-    handleSearch("", "all", ["all"], "all");
+    handleSearch("", "all", ["all"], ["all"]);
   };
 
   // ฟังก์ชันตรวจสอบว่าอยู่ในส่วนสินค้าหรือไม่
@@ -293,7 +294,7 @@ export default function SearchPage() {
       search: string = "",
       filter: string = "all",
       typeIds: string[] = ["all"],
-      categoryId: string = "all"
+      categoryIds: string[] = ["all"]
     ) => {
       try {
         setIsSearching(true);
@@ -318,7 +319,17 @@ export default function SearchPage() {
           });
         }
         
-        if (categoryId !== "all") params.append("categoryId", categoryId);
+        // Handle multiple categories
+        if (categoryIds.length === 1 && categoryIds[0] === "all") {
+          // Don't add categoryId parameter if "all" is selected
+        } else if (categoryIds.length > 0 && !(categoryIds.length === 1 && categoryIds[0] === "all")) {
+          // Add multiple categoryId parameters
+          categoryIds.forEach(categoryId => {
+            if (categoryId !== "all") {
+              params.append("categoryId", categoryId);
+            }
+          });
+        }
 
         const response = await fetch(`/api/homepages?${params.toString()}`);
         const result: ApiResponse<{
@@ -356,7 +367,7 @@ export default function SearchPage() {
         searchTerm,
         selectedFilter,
         selectedProductTypes,
-        selectedCategory
+        selectedCategories
       );
     }
   }, [
@@ -364,16 +375,16 @@ export default function SearchPage() {
     searchTerm,
     selectedFilter,
     selectedProductTypes,
-    selectedCategory,
+    selectedCategories,
     isLoadingProducts,
     fetchProducts,
   ]);
 
   // Handle search and filters
   const handleSearch = useCallback(
-    (search: string, filter: string, typeIds: string[], categoryId: string) => {
+    (search: string, filter: string, typeIds: string[], categoryIds: string[]) => {
       setCurrentPage(1);
-      fetchProducts(1, search, filter, typeIds, categoryId);
+      fetchProducts(1, search, filter, typeIds, categoryIds);
     },
     [fetchProducts]
   );
@@ -382,7 +393,7 @@ export default function SearchPage() {
   const handleFilterChange = (filter: string) => {
     setSelectedFilter(filter);
     setCurrentPage(1);
-    handleSearch(searchTerm, filter, selectedProductTypes, selectedCategory);
+    handleSearch(searchTerm, filter, selectedProductTypes, selectedCategories);
 
     // เลื่อนไปที่ประเภทสินค้าสำหรับ mobile
     if (isMobileDevice()) {
@@ -416,7 +427,7 @@ export default function SearchPage() {
     }
 
     setSelectedProductTypes(newSelectedTypes);
-    setSelectedCategory("all");
+    setSelectedCategories(["all"]);
     setCurrentPage(1);
 
     // Fetch categories for selected types
@@ -431,7 +442,7 @@ export default function SearchPage() {
       fetchedCategories = allCategories.flat();
     }
 
-    handleSearch(searchTerm, selectedFilter, newSelectedTypes, "all");
+    handleSearch(searchTerm, selectedFilter, newSelectedTypes, ["all"]);
 
     // ถามผู้ใช้ว่าต้องการเลื่อนลงไหม (สำหรับ mobile)
     if (isMobileDevice()) {
@@ -455,9 +466,31 @@ export default function SearchPage() {
   };
 
   const handleCategoryChange = (categoryId: string) => {
-    setSelectedCategory(categoryId);
+    let newSelectedCategories: string[] = [];
+
+    if (categoryId === "all") {
+      // ถ้าเลือก "ทั้งหมด" ให้ล้างการเลือกอื่นๆ
+      newSelectedCategories = ["all"];
+    } else {
+      // ถ้าเลือกหมวดหมู่เฉพาะ
+      const currentCategories = selectedCategories.filter(c => c !== "all");
+      
+      if (currentCategories.includes(categoryId)) {
+        // ถ้ามีอยู่แล้ว ให้ลบออก
+        newSelectedCategories = currentCategories.filter(c => c !== categoryId);
+        // ถ้าไม่เหลืออะไร ให้เลือก "ทั้งหมด"
+        if (newSelectedCategories.length === 0) {
+          newSelectedCategories = ["all"];
+        }
+      } else {
+        // ถ้ายังไม่มี ให้เพิ่มเข้าไป
+        newSelectedCategories = [...currentCategories, categoryId];
+      }
+    }
+
+    setSelectedCategories(newSelectedCategories);
     setCurrentPage(1);
-    handleSearch(searchTerm, selectedFilter, selectedProductTypes, categoryId);
+    handleSearch(searchTerm, selectedFilter, selectedProductTypes, newSelectedCategories);
 
     // เลื่อนไปที่ส่วนสินค้าสำหรับ mobile
     if (isMobileDevice()) {
@@ -479,7 +512,7 @@ export default function SearchPage() {
 
     // Set new timeout
     searchTimeoutRef.current = setTimeout(() => {
-      handleSearch(term, selectedFilter, selectedProductTypes, selectedCategory);
+      handleSearch(term, selectedFilter, selectedProductTypes, selectedCategories);
     }, 500); // เพิ่มเป็น 500ms เพื่อให้ผู้ใช้พิมพ์เสร็จก่อน
   };
 
@@ -492,9 +525,9 @@ export default function SearchPage() {
     setSearchTerm("");
     setSelectedFilter("all");
     setSelectedProductTypes(["all"]);
-    setSelectedCategory("all");
+    setSelectedCategories(["all"]);
     setCurrentPage(1);
-    handleSearch("", "all", ["all"], "all");
+    handleSearch("", "all", ["all"], ["all"]);
   };
 
   // Utility Functions
@@ -1446,6 +1479,18 @@ export default function SearchPage() {
                 <div className="text-2xl mb-1">🏷️</div>
                 <div className="text-sm font-semibold">โปรโมชั่น</div>
               </button>
+
+              <button
+                onClick={() => handleFilterChange("popular")}
+                className={`p-3 rounded-xl border-2 transition-all duration-200 ${
+                  selectedFilter === "popular"
+                    ? "bg-yellow-500 text-white border-transparent shadow-lg"
+                    : "bg-white text-gray-700 border-gray-200 hover:border-yellow-300 hover:bg-yellow-50"
+                }`}
+              >
+                <div className="text-2xl mb-1">⭐</div>
+                <div className="text-sm font-semibold">ถูกชัวร์ ขายก็รวย</div>
+              </button>
             </div>
           </div>
 
@@ -1522,10 +1567,15 @@ export default function SearchPage() {
                 ref={categoriesRef}
                 className="border-t border-gray-200 pt-4"
               >
-                <h3 className="text-sm font-medium text-gray-600 mb-3 flex items-center">
-                  <span className="mr-2">📁</span>
-                  หมวดหมู่ย่อย
-                </h3>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-medium text-gray-600 flex items-center">
+                    <span className="mr-2">📁</span>
+                    หมวดหมู่ย่อย
+                  </h3>
+                  <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+                    💡 เลือกได้หลายหมวดหมู่
+                  </div>
+                </div>
                 {isLoadingCategories ? (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {Array.from({ length: 4 }).map((_, i) => (
@@ -1540,7 +1590,7 @@ export default function SearchPage() {
                     <button
                       onClick={() => handleCategoryChange("all")}
                       className={`p-3 md:p-4 rounded-2xl border-2 transition-all duration-200 transform hover:scale-105 ${
-                        selectedCategory === "all"
+                        selectedCategories.includes("all")
                           ? "bg-blue-500 text-white border-transparent shadow-xl"
                           : "bg-white text-gray-700 border-gray-200 hover:border-purple-300 hover:bg-purple-50 shadow-md"
                       }`}
@@ -1559,12 +1609,17 @@ export default function SearchPage() {
                         onClick={() =>
                           handleCategoryChange(category.id.toString())
                         }
-                        className={`p-3 md:p-4 rounded-2xl border-2 transition-all duration-200 transform hover:scale-105 ${
-                          selectedCategory === category.id.toString()
+                        className={`relative p-3 md:p-4 rounded-2xl border-2 transition-all duration-200 transform hover:scale-105 ${
+                          selectedCategories.includes(category.id.toString())
                             ? "bg-blue-500 text-white border-transparent shadow-xl"
                             : "bg-white text-gray-700 border-gray-200 hover:border-purple-300 hover:bg-purple-50 shadow-md"
                         }`}
                       >
+                        {selectedCategories.includes(category.id.toString()) && (
+                          <div className="absolute -top-1 -right-1 bg-green-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
+                            ✓
+                          </div>
+                        )}
                         <div className="text-2xl md:text-3xl mb-1 md:mb-2">
                           {category.emoji || "📁"}
                         </div>
@@ -1584,7 +1639,7 @@ export default function SearchPage() {
           {/* Active Filters Info */}
           {(selectedFilter !== "all" ||
             !selectedProductTypes.includes("all") ||
-            selectedCategory !== "all" ||
+            !selectedCategories.includes("all") ||
             searchTerm) && (
             <div className="mt-4 p-3 bg-gradient-to-r from-purple-100 to-blue-100 rounded-xl border border-purple-200">
               <div className="flex items-center justify-between">
@@ -1596,7 +1651,9 @@ export default function SearchPage() {
                     <span className="bg-purple-500 text-white px-2 py-1 rounded-full text-xs font-medium">
                       {selectedFilter === "new"
                         ? "✨ ของใหม่วันนี้"
-                        : "🏷️ โปรโมชั่น"}
+                        : selectedFilter === "promotion"
+                        ? "🏷️ โปรโมชั่น"
+                        : "⭐ ถูกชัวร์ ขายก็รวย"}
                     </span>
                   )}
                   {!selectedProductTypes.includes("all") && (
@@ -1611,14 +1668,17 @@ export default function SearchPage() {
                       })}
                     </>
                   )}
-                  {selectedCategory !== "all" && (
-                    <span className="bg-green-500 text-white px-2 py-1 rounded-full text-xs font-medium">
-                      {
-                        categories.find(
-                          (c) => c.id.toString() === selectedCategory
-                        )?.name
-                      }
-                    </span>
+                  {!selectedCategories.includes("all") && (
+                    <>
+                      {selectedCategories.map(categoryId => {
+                        const category = categories.find(c => c.id.toString() === categoryId);
+                        return category ? (
+                          <span key={categoryId} className="bg-green-500 text-white px-2 py-1 rounded-full text-xs font-medium">
+                            {category.name}
+                          </span>
+                        ) : null;
+                      })}
+                    </>
                   )}
                   {searchTerm && (
                     <span className="bg-orange-500 text-white px-2 py-1 rounded-full text-xs font-medium">
@@ -1701,6 +1761,11 @@ export default function SearchPage() {
                   <div className="space-y-4">
                     {/* Product Category Tags */}
                     <div className="flex flex-wrap gap-2 mb-2">
+                      {product.isPopular && (
+                        <span className="bg-yellow-100 text-yellow-600 px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1">
+                          ⭐ ถูกชัวร์ ขายก็รวย
+                        </span>
+                      )}
                       {isNewProduct(product) && (
                         <span className="bg-blue-100 text-blue-600 px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1">
                           ✨ ใหม่
