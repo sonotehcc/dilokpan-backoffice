@@ -758,7 +758,7 @@ export default function EditProductPage() {
               </div>
             )}
 
-            {/* ถูกชัวร์ ขายก็รวย */}
+            {/* ถูกชัวร์ ขายก็รวย ใช้ก็ดี */}
             <div className="flex items-center gap-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
               <input
                 type="checkbox"
@@ -769,7 +769,7 @@ export default function EditProductPage() {
               />
               <label className="flex items-center gap-2 text-sm font-medium text-yellow-800 cursor-pointer select-none">
                 <span className="text-lg">⭐</span>
-                ถูกชัวร์ ขายก็รวย
+                ถูกชัวร์ ขายก็รวย ใช้ก็ดี
               </label>
             </div>
 
