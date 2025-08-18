@@ -37,6 +37,7 @@ interface Product {
   productImage?: string;
   labelImage?: string;
   promotionImage?: string;
+  isPopular?: boolean;
   types: Array<{
     type: Type;
   }>;
@@ -62,6 +63,7 @@ export default function EditProductPage() {
     unit: "",
     typeIds: [] as number[],
     categoryIds: [] as number[],
+    isPopular: false,
   });
 
   const [availableTypes, setAvailableTypes] = useState<Type[]>([]);
@@ -171,6 +173,7 @@ export default function EditProductPage() {
           unit: product.unit || "",
           typeIds: product.types.map((t) => t.type.id),
           categoryIds: product.categories.map((c) => c.category.id),
+          isPopular: product.isPopular || false,
         });
 
         setExistingImages({
@@ -198,8 +201,12 @@ export default function EditProductPage() {
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    const { name, value, type } = e.target;
+    const checked = (e.target as HTMLInputElement).checked;
+    setForm((prev) => ({ 
+      ...prev, 
+      [name]: type === 'checkbox' ? checked : value 
+    }));
   };
 
   const handleTypeChange = (typeId: number) => {
@@ -350,6 +357,7 @@ export default function EditProductPage() {
         promotionImage: promotionImageUrl || null,
         typeIds: form.typeIds,
         categoryIds: form.categoryIds,
+        isPopular: form.isPopular,
       };
 
       const response = await fetch(`/api/products/${productId}`, {
@@ -749,6 +757,21 @@ export default function EditProductPage() {
                 )}
               </div>
             )}
+
+            {/* ถูกชัวร์ ขายก็รวย */}
+            <div className="flex items-center gap-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <input
+                type="checkbox"
+                name="isPopular"
+                checked={form.isPopular}
+                onChange={handleInputChange}
+                className="w-5 h-5 text-yellow-600 border-yellow-300 rounded focus:ring-yellow-500"
+              />
+              <label className="flex items-center gap-2 text-sm font-medium text-yellow-800 cursor-pointer select-none">
+                <span className="text-lg">⭐</span>
+                ถูกชัวร์ ขายก็รวย
+              </label>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input

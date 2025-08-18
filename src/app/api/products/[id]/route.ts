@@ -121,6 +121,7 @@ export async function PUT(
       sortOrder,
       metaTitle,
       metaDescription,
+      isPopular,
     } = body;
 
     // Check if product exists
@@ -192,6 +193,7 @@ export async function PUT(
           ...(labelImage !== undefined && { labelImage }),
           ...(promotionImage !== undefined && { promotionImage }),
           ...(sortOrder !== undefined && { sortOrder }),
+          ...(isPopular !== undefined && { isPopular }),
           slug,
           ...(metaTitle && { metaTitle }),
           ...(metaDescription !== undefined && { metaDescription }),

@@ -39,6 +39,7 @@ interface Product {
   productImage?: string;
   labelImage?: string;
   promotionImage?: string;
+  isPopular?: boolean;
   types: Array<{
     type: {
       id: number;
@@ -455,7 +456,14 @@ export default function Products() {
     ),
     name: (
       <div className="flex flex-col">
-        <span className="font-medium text-gray-800">{product.name}</span>
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-gray-800">{product.name}</span>
+          {product.isPopular && (
+            <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full font-medium">
+              ⭐ ถูกชัวร์ ขายก็รวย
+            </span>
+          )}
+        </div>
         {product.description && (
           <span className="text-xs text-gray-500 mt-1">
             {product.description}

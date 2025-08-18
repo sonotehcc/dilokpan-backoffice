@@ -90,12 +90,13 @@ export async function GET(request: NextRequest) {
     }
 
     // ถ้าไม่ได้เลือก type หรือ category แต่ต้องการ filter popular/featured
-    // ให้หาสินค้าที่มี type หรือ category ที่เป็น popular/featured
+    // ให้หาสินค้าที่มี type หรือ category ที่เป็น popular/featured หรือตัวสินค้าเองเป็น popular
     if (!typeId && !categoryId && (isPopular || isFeatured)) {
       const popularFeaturedConditions = [];
       
       if (isPopular) {
         popularFeaturedConditions.push(
+          { isPopular: true }, // เพิ่มการ filter จาก Product's isPopular
           { types: { some: { type: { isPopular: true } } } },
           { categories: { some: { category: { isPopular: true } } } }
         );
@@ -208,6 +209,7 @@ export async function POST(request: NextRequest) {
       sortOrder = 0,
       metaTitle,
       metaDescription,
+      isPopular = false,
     } = body;
 
     // Validate required fields
@@ -264,6 +266,7 @@ export async function POST(request: NextRequest) {
           slug,
           metaTitle: metaTitle || name,
           metaDescription: metaDescription || description,
+          isPopular,
         },
       });
 
