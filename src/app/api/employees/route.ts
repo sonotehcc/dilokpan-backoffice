@@ -90,7 +90,6 @@ export async function POST(request: NextRequest) {
       lastName, 
       nickname, 
       profileImage, 
-      email, 
       phone, 
       position, 
       startDate, 
@@ -108,14 +107,6 @@ export async function POST(request: NextRequest) {
 
     if (!nickname?.trim()) {
       return NextResponse.json({ error: 'Nickname is required' }, { status: 400 });
-    }
-
-    if (!email?.trim()) {
-      return NextResponse.json({ error: 'Email is required' }, { status: 400 });
-    }
-
-    if (!position?.trim()) {
-      return NextResponse.json({ error: 'Position is required' }, { status: 400 });
     }
 
     if (!departmentId) {

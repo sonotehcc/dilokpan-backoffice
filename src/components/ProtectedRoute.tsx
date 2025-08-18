@@ -38,7 +38,11 @@ export default function ProtectedRoute({ children, permission }: ProtectedRouteP
           "manage_admins",
           "manage_departments", 
           "manage_categories",
-          "manage_products"
+          "manage_products",
+          "manage_jobs"
+        ],
+        JOB_MANAGER: [
+          "view_dashboard",
         ],
       };
       

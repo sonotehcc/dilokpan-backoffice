@@ -10,6 +10,9 @@ export async function GET() {
     const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
 
+    // กำหนดช่วงเวลาสำหรับงานค้าง (ตั้งแต่เมื่อวานขึ้นไป)
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+
     // ดึงข้อมูลสถิติต่างๆ
     const [
       adminCount,
@@ -20,6 +23,9 @@ export async function GET() {
       todayEmployeeCount,
       todayProductCount,
       todayDepartmentCount,
+      totalJobsToday,
+      pendingJobsToday,
+      overduePendingJobs,
       employeesByDepartment,
       productsByType
     ] = await Promise.all([
@@ -80,6 +86,41 @@ export async function GET() {
           createdAt: {
             gte: startOfDay,
             lt: endOfDay
+          }
+        }
+      }),
+
+      // นับจำนวนงานทั้งหมดวันนี้
+      prisma.jobOrder.count({
+        where: {
+          createdAt: {
+            gte: startOfDay,
+            lt: endOfDay
+          }
+        }
+      }),
+
+      // นับจำนวนงานที่ยังไม่ปิด (วันนี้)
+      prisma.jobOrder.count({
+        where: {
+          createdAt: {
+            gte: startOfDay,
+            lt: endOfDay
+          },
+          status: {
+            in: ['PENDING', 'IN_PROGRESS']
+          }
+        }
+      }),
+
+      // นับจำนวนงานที่ยังไม่ปิด (ตั้งแต่เมื่อวานเป็นต้นไป)
+      prisma.jobOrder.count({
+        where: {
+          createdAt: {
+            lt: yesterday
+          },
+          status: {
+            in: ['PENDING', 'IN_PROGRESS']
           }
         }
       }),
@@ -193,7 +234,10 @@ export async function GET() {
           totalAdmins: adminCount,
           totalEmployees: employeeCount,
           totalProducts: productCount,
-          totalDepartments: departmentCount
+          totalDepartments: departmentCount,
+          totalJobsToday,
+          pendingJobsToday,
+          overduePendingJobs
         }
       }
     });

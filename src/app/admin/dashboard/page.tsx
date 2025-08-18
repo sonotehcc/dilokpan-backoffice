@@ -9,6 +9,9 @@ import {
   ArrowTrendingUpIcon,
   PlusIcon,
   ChartBarIcon,
+  ClipboardDocumentListIcon,
+  ClockIcon,
+  ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 
 interface DashboardStats {
@@ -42,6 +45,9 @@ interface DashboardData {
     totalEmployees: number;
     totalProducts: number;
     totalDepartments: number;
+    totalJobsToday: number;
+    pendingJobsToday: number;
+    overduePendingJobs: number;
   };
 }
 
@@ -58,6 +64,9 @@ export default function AdminDashboard() {
     UserGroupIcon,
     CubeIcon,
     BuildingOfficeIcon,
+    ClipboardDocumentListIcon,
+    ClockIcon,
+    ExclamationTriangleIcon,
   };
 
   useEffect(() => {
@@ -142,6 +151,54 @@ export default function AdminDashboard() {
           Dashboard
         </h1>
         <p className="text-gray-600">ภาพรวมของระบบจัดการ</p>
+      </div>
+
+      {/* Job Statistics */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <p className="text-sm text-gray-600 font-medium">งานวันนี้</p>
+              <p className="text-2xl md:text-3xl font-bold text-gray-900 mt-1">
+                {dashboardData.summary.totalJobsToday}
+              </p>
+              <p className="text-sm text-gray-500 mt-1">งาน</p>
+            </div>
+            <div className="bg-blue-500 p-3 rounded-lg">
+              <ClipboardDocumentListIcon className="h-6 w-6 text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <p className="text-sm text-gray-600 font-medium">งานที่ยังไม่ปิด (วันนี้)</p>
+              <p className="text-2xl md:text-3xl font-bold text-orange-600 mt-1">
+                {dashboardData.summary.pendingJobsToday}
+              </p>
+              <p className="text-sm text-gray-500 mt-1">งาน</p>
+            </div>
+            <div className="bg-orange-500 p-3 rounded-lg">
+              <ClockIcon className="h-6 w-6 text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 md:p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <p className="text-sm text-gray-600 font-medium">งานค้างตั้งแต่เมื่อวานเป็นต้นไป</p>
+              <p className="text-2xl md:text-3xl font-bold text-red-600 mt-1">
+                {dashboardData.summary.overduePendingJobs}
+              </p>
+              <p className="text-sm text-gray-500 mt-1">งาน</p>
+            </div>
+            <div className="bg-red-500 p-3 rounded-lg">
+              <ExclamationTriangleIcon className="h-6 w-6 text-white" />
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Stats Cards */}

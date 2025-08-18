@@ -106,13 +106,15 @@ const SortableTableRow = ({
         return (
           <td 
             key={headerIndex} 
-            className={`px-4 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 ${
+            className={`px-4 sm:px-6 py-4 text-sm text-gray-900 max-w-xs ${
               hideOnMobile ? 'hidden lg:table-cell' : ''
             }`}
             {...(!dragHandle ? attributes : {})}
             {...(!dragHandle ? listeners : {})}
           >
-            {item[key] || '-'}
+            <div className="truncate" title={typeof item[key] === 'string' ? item[key] : ''}>
+              {item[key] || '-'}
+            </div>
           </td>
         );
       })}
@@ -460,11 +462,13 @@ export default function Table({
                     return (
                       <td 
                         key={headerIndex} 
-                        className={`px-4 sm:px-6 py-4 whitespace-nowrap text-sm text-gray-900 ${
+                        className={`px-4 sm:px-6 py-4 text-sm text-gray-900 max-w-xs ${
                           hideOnMobile ? 'hidden lg:table-cell' : ''
                         }`}
                       >
-                        {item[headerKey] || '-'}
+                        <div className="truncate" title={typeof item[headerKey] === 'string' ? item[headerKey] : ''}>
+                          {item[headerKey] || '-'}
+                        </div>
                       </td>
                     );
                   })}

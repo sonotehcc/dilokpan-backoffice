@@ -62,6 +62,10 @@ export default function AdminLayout({
         "manage_departments",
         "manage_categories",
         "manage_products",
+        "manage_jobs",
+      ],
+      JOB_MANAGER: [
+        "view_dashboard",
       ],
     };
 
@@ -75,6 +79,13 @@ export default function AdminLayout({
       icon: HomeIcon,
       permission: "view_dashboard",
       emoji: "🏠",
+    },
+    {
+      href: "/admin/jobs",
+      label: "จัดการงาน",
+      icon: UserGroupIcon,
+      permission: "manage_jobs",
+      emoji: "💼",
     },
     {
       href: "/admin/admins",
@@ -128,10 +139,9 @@ export default function AdminLayout({
   // Helper function สำหรับแสดง role display
   const getRoleDisplay = (role: string) => {
     const roleMap: Record<string, string> = {
-      superadmin: "Super Admin",
-      admin: "Admin",
-      editor: "Editor",
-      viewer: "Viewer",
+      SUPER_ADMIN: "Super Admin",
+      ADMIN: "Admin",
+      JOB_MANAGER: "Job Manager",
     };
     return roleMap[role] || role;
   };
@@ -267,7 +277,7 @@ export default function AdminLayout({
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col lg:ml-0">
+      <div className="flex-1 flex flex-col lg:ml-0 min-w-0 overflow-hidden">
         {/* Mobile Header */}
         <header className="lg:hidden sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-gray-200/50 shadow-sm">
           <div className="px-4 py-4">
@@ -298,9 +308,9 @@ export default function AdminLayout({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 lg:p-8 overflow-auto">
-          <div className="max-w-7xl mx-auto">
-            <div className="min-h-full">{children}</div>
+        <main className="flex-1 p-4 lg:p-8 overflow-auto min-w-0">
+          <div className="max-w-7xl mx-auto min-w-0">
+            <div className="min-h-full min-w-0">{children}</div>
           </div>
         </main>
       </div>

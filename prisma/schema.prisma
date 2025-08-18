@@ -19,6 +19,9 @@ model Admin {
 
   // ความสัมพันธ์กับ Department (Admin สามารถเป็นผู้จัดการหลายแผนกได้)
   managedDepartments Department[]
+  
+  // ความสัมพันธ์กับ JobOrder (Admin สามารถได้รับมอบหมายงานได้หลายงาน)
+  assignedJobs JobOrder[] @relation("JobAdminAssignee")
 
   @@map("admins")
 }
@@ -57,6 +60,9 @@ model Employee {
 
   // ความสัมพันธ์กับ Department
   department Department @relation(fields: [departmentId], references: [id])
+
+  // ความสัมพันธ์กับ JobOrder (พนักงานสามารถได้รับมอบหมายงานได้หลายงาน)
+  assignedJobs  JobOrder[] @relation("JobAssignee")
 
   @@map("employees")
 }
@@ -197,6 +203,44 @@ model SimpleProduct {
   @@index([isActive])
   @@index([updatedAt])
   @@map("simple_products")
+}
+
+model JobOrder {
+  id             Int      @id @default(autoincrement())
+  code           String
+  name           String
+  quantity       Int
+  unit           String
+  pricePerUnit   Decimal  @db.Decimal(10, 2)
+  totalPrice     Decimal  @db.Decimal(10, 2)
+  assigneeId     Int?     // Foreign key ไปยัง Employee (ผู้ที่ได้รับมอบหมาย - optional)
+  adminAssigneeId Int?    // Foreign key ไปยัง Admin (ผู้ที่ได้รับมอบหมาย - optional)
+  documentNumber String?  // เลขที่เอกสาร (optional)
+  jobType        String?  // ประเภทงาน (optional)
+  status         JobStatus @default(PENDING)
+  
+  // รูปภาพสำหรับปิดงาน (จำเป็นต้องมี 3 รูป)
+  image1        String?  // รูปที่ 1
+  image2        String?  // รูปที่ 2  
+  image3        String?  // รูปที่ 3
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // ความสัมพันธ์กับ Employee (ผู้ที่ได้รับมอบหมาย)
+  assignee    Employee? @relation("JobAssignee", fields: [assigneeId], references: [id])
+  
+  // ความสัมพันธ์กับ Admin (ผู้ที่ได้รับมอบหมาย)
+  adminAssignee Admin? @relation("JobAdminAssignee", fields: [adminAssigneeId], references: [id])
+
+  @@map("job_orders")
+}
+
+enum JobStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
 }
 
 enum Role {
