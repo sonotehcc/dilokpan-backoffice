@@ -120,7 +120,12 @@ export async function GET(request: NextRequest) {
       };
     } else if (filter === "popular") {
       // ถูกชัวร์ ขายก็รวย (สินค้าที่เป็น popular)
-      where.isPopular = true;
+      // ถ้ามี where.AND อยู่แล้ว (จากหลาย categories) ให้เพิ่มเข้าไป
+      if (where.AND) {
+        where.AND.push({ isPopular: true });
+      } else {
+        where.isPopular = true;
+      }
     }
 
     // Get total count

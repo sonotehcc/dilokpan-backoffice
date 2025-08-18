@@ -545,8 +545,10 @@ export default function JobsPage() {
     { key: 'name', label: 'ชื่องาน' },
     { key: 'quantity', label: 'จำนวน' },
     { key: 'unit', label: 'หน่วย' },
-    { key: 'pricePerUnit', label: 'ราคาต่อหน่วย' },
-    { key: 'totalPrice', label: 'ราคารวม' },
+    ...(admin?.role === 'SUPER_ADMIN' ? [
+      { key: 'pricePerUnit', label: 'ราคาต่อหน่วย' },
+      { key: 'totalPrice', label: 'ราคารวม' }
+    ] : []),
     { key: 'assignee', label: 'ผู้ที่ได้รับมอบหมาย' },
     { key: 'createdAt', label: 'วันที่ลงข้อมูล' },
     { key: 'status', label: 'สถานะ' }
@@ -555,12 +557,14 @@ export default function JobsPage() {
   const data = jobs.map((job) => ({
     ...job,
     originalData: job, // เก็บข้อมูลดั้งเดิมไว้ใน property นี้
-    pricePerUnit: `฿${parseFloat(job.pricePerUnit.toString()).toLocaleString()}`,
-    totalPrice: `฿${parseFloat(job.totalPrice.toString()).toLocaleString()}`,
+    ...(admin?.role === 'SUPER_ADMIN' ? {
+      pricePerUnit: `฿${parseFloat(job.pricePerUnit.toString()).toLocaleString()}`,
+      totalPrice: `฿${parseFloat(job.totalPrice.toString()).toLocaleString()}`
+    } : {}),
     assignee: job.assignee 
       ? `${job.assignee.nickname} (${job.assignee.department?.name || 'ไม่ระบุแผนก'})`
       : job.adminAssignee 
-        ? `${job.adminAssignee.name} (ผู้ดูแลระบบ)`
+        ? `${job.adminAssignee.name} (ผู้ดูแลระบบ) - Role: ${job.adminAssignee.role}`
         : 'ไม่ระบุ',
     createdAt: new Date(job.createdAt).toLocaleDateString('th-TH', {
       year: 'numeric',
@@ -716,28 +720,36 @@ export default function JobsPage() {
               </div>
             </div>
 
-            {/* แถวที่สาม: ช่วงราคา, ปุ่มรีเซ็ต */}
+            {/* แถวที่สาม: ช่วงราคา (เฉพาะ role ระบบ), ปุ่มรีเซ็ต */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 w-full">
-              <Input
-                type="number"
-                placeholder="ราคาต่ำสุด (฿)"
-                value={filters.priceFrom}
-                onChange={(e) => setFilters(prev => ({ ...prev, priceFrom: e.target.value }))}
-                className="w-full text-sm sm:text-base"
-              />
+              {admin?.role === 'SUPER_ADMIN' && (
+                <>
+                  <Input
+                    type="number"
+                    placeholder="ราคาต่ำสุด (฿)"
+                    value={filters.priceFrom}
+                    onChange={(e) => setFilters(prev => ({ ...prev, priceFrom: e.target.value }))}
+                    className="w-full text-sm sm:text-base"
+                  />
 
-              <Input
-                type="number"
-                placeholder="ราคาสูงสุด (฿)"
-                value={filters.priceTo}
-                onChange={(e) => setFilters(prev => ({ ...prev, priceTo: e.target.value }))}
-                className="w-full text-sm sm:text-base"
-              />
+                  <Input
+                    type="number"
+                    placeholder="ราคาสูงสุด (฿)"
+                    value={filters.priceTo}
+                    onChange={(e) => setFilters(prev => ({ ...prev, priceTo: e.target.value }))}
+                    className="w-full text-sm sm:text-base"
+                  />
+                </>
+              )}
 
               <Button
                 variant="outline"
                 onClick={resetFilters}
-                className="flex justify-center items-center text-gray-600 border-gray-300 hover:bg-gray-50 w-full sm:col-span-2 lg:col-span-1 text-sm sm:text-base"
+                className={`flex justify-center items-center text-gray-600 border-gray-300 hover:bg-gray-50 text-sm sm:text-base ${
+                  admin?.role === 'SUPER_ADMIN' 
+                    ? 'w-full sm:col-span-2 lg:col-span-1' 
+                    : 'w-full'
+                }`}
               >
                 <svg className="h-4 w-4 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -843,14 +855,18 @@ export default function JobsPage() {
                       <p><span className="font-medium">รหัสงาน:</span> {viewingJob.code}</p>
                       <p><span className="font-medium">ชื่องาน:</span> {viewingJob.name}</p>
                       <p><span className="font-medium">จำนวน:</span> {viewingJob.quantity} {viewingJob.unit}</p>
-                      <p><span className="font-medium">ราคาต่อหน่วย:</span> ฿{parseFloat(viewingJob.pricePerUnit.toString()).toLocaleString()}</p>
-                      <p><span className="font-medium">ราคารวม:</span> ฿{parseFloat(viewingJob.totalPrice.toString()).toLocaleString()}</p>
+                      {admin?.role === 'SUPER_ADMIN' && (
+                        <>
+                          <p><span className="font-medium">ราคาต่อหน่วย:</span> ฿{parseFloat(viewingJob.pricePerUnit.toString()).toLocaleString()}</p>
+                          <p><span className="font-medium">ราคารวม:</span> ฿{parseFloat(viewingJob.totalPrice.toString()).toLocaleString()}</p>
+                        </>
+                      )}
                       {(viewingJob.assignee || viewingJob.adminAssignee) && (
                         <p><span className="font-medium">ผู้ที่ได้รับมอบหมาย:</span> 
                           {viewingJob.assignee 
                             ? `${viewingJob.assignee.nickname} (${viewingJob.assignee.department?.name || 'ไม่ระบุแผนก'})`
                             : viewingJob.adminAssignee 
-                              ? `${viewingJob.adminAssignee.name} (ผู้ดูแลระบบ)`
+                              ? `${viewingJob.adminAssignee.name} (ผู้ดูแลระบบ) - Role: ${viewingJob.adminAssignee.role}`
                               : 'ไม่ระบุ'
                           }
                         </p>
