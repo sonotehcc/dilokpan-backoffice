@@ -1653,7 +1653,7 @@ export default function SearchPage() {
                         ? "✨ ของใหม่วันนี้"
                         : selectedFilter === "promotion"
                         ? "🏷️ โปรโมชั่น"
-                        : "⭐ ถูกชัวร์ ขายก็รวย ใช้ก็ดี"}
+                        : "✅ ถูกชัวร์ ขายก็รวย ใช้ก็ดี"}
                     </span>
                   )}
                   {!selectedProductTypes.includes("all") && (
@@ -1763,7 +1763,7 @@ export default function SearchPage() {
                     <div className="flex flex-wrap gap-2 mb-2">
                       {product.isPopular && (
                         <span className="bg-yellow-100 text-yellow-600 px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1">
-                          ⭐ ถูกชัวร์ ขายก็รวย ใช้ก็ดี
+                          ✅ ถูกชัวร์ ขายก็รวย ใช้ก็ดี
                         </span>
                       )}
                       {isNewProduct(product) && (

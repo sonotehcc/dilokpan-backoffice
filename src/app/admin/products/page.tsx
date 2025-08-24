@@ -460,7 +460,7 @@ export default function Products() {
           <span className="font-medium text-gray-800">{product.name}</span>
           {product.isPopular && (
             <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full font-medium">
-              ⭐ ถูกชัวร์ ขายก็รวย ใช้ก็ดี
+              ✅ ถูกชัวร์ ขายก็รวย ใช้ก็ดี
             </span>
           )}
         </div>
