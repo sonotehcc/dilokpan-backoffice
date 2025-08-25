@@ -1488,7 +1488,7 @@ export default function SearchPage() {
                     : "bg-white text-gray-700 border-gray-200 hover:border-yellow-300 hover:bg-yellow-50"
                 }`}
               >
-                <div className="text-2xl mb-1">⭐</div>
+                <div className="text-2xl mb-1">✅</div>
                 <div className="text-sm font-semibold">ถูกชัวร์ ขายก็รวย ใช้ก็ดี</div>
               </button>
             </div>
