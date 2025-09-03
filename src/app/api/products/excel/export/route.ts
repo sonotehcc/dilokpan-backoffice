@@ -131,6 +131,7 @@ export async function GET(request: NextRequest) {
       'ราคาโปรโมชั่น': product.promotionPrice ? Number(product.promotionPrice) : '',
       'หน่วย': product.unit || '',
       'เงื่อนไขโปรโมชั่น': product.conditionPromotion || '',
+      'แท็ก': product.isPopular ? 'ถูกชัวร์ ขายก็รวย ใช้ก็ดี' : '',
       'ประเภทสินค้า': product.types.map(t => t.type.name).join(', '),
       'หมวดหมู่สินค้า': product.categories.map(c => c.category.name).join(', '),
       'รูปสินค้าหลัก': product.productImage || '',
@@ -155,6 +156,7 @@ export async function GET(request: NextRequest) {
       { wch: 15 }, // ราคาโปรโมชั่น
       { wch: 10 }, // หน่วย
       { wch: 25 }, // เงื่อนไขโปรโมชั่น
+      { wch: 25 }, // แท็ก
       { wch: 20 }, // ประเภทสินค้า
       { wch: 20 }, // หมวดหมู่สินค้า
       { wch: 30 }, // รูปสินค้าหลัก

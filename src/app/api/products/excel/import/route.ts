@@ -125,6 +125,11 @@ export async function POST(request: NextRequest) {
             .trim();
         }
 
+        if (rowData["แท็ก"]) {
+          const tag = rowData["แท็ก"].toString().trim();
+          productData.isPopular = tag === "ถูกชัวร์ ขายก็รวย ใช้ก็ดี";
+        }
+
         if (rowData["สถานะ"]) {
           const status = rowData["สถานะ"].toString().trim();
           productData.isActive = status === "ใช้งาน";
@@ -275,6 +280,10 @@ export async function POST(request: NextRequest) {
                 productData.isActive !== undefined
                   ? productData.isActive
                   : true,
+              isPopular:
+                productData.isPopular !== undefined
+                  ? productData.isPopular
+                  : false,
               sortOrder: 0,
             },
           });
