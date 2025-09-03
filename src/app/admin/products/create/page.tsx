@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import CameraCapture from "@/components/CameraCapture";
 import Input from "@/components/Input";
+import Button from "@/components/Button";
+import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import toast from "react-hot-toast";
 
 interface Type {
@@ -419,12 +421,14 @@ export default function CreateProductPage() {
       {/* Header */}
       <div className="bg-gradient-to-r from-green-600 to-blue-700 text-white p-6 shadow-lg">
         <div className="max-w-lg mx-auto flex items-center gap-4">
-          <button
+          <Button
             onClick={() => router.back()}
-            className="bg-white bg-opacity-20 p-2 rounded-lg hover:bg-opacity-30 transition-all"
+            variant="outline"
+            size="sm"
+            className="bg-white text-gray-700"
           >
-            ←
-          </button>
+            <ArrowLeftIcon className="w-5 h-5" />
+          </Button>
           <div>
             <h1 className="text-2xl font-bold">เพิ่มสินค้าใหม่</h1>
             <p className="opacity-90">สร้างข้อมูลสินค้าใหม่</p>

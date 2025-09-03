@@ -634,7 +634,7 @@ export default function Products() {
               {/* Export Button */}
               <Button
                 onClick={handleExport}
-                className="bg-green-100 text-green-700 hover:bg-green-200 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
+                className="bg-green-600 text-white hover:bg-green-700 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
                 disabled={loading}
               >
                 <span>📊</span>
@@ -651,7 +651,7 @@ export default function Products() {
                   disabled={loading}
                 />
                 <Button
-                  className="bg-blue-100 text-blue-700 hover:bg-blue-200 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
+                  className="bg-blue-600 text-white hover:bg-blue-700 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
                   disabled={loading}
                 >
                   <span>📤</span>
@@ -661,7 +661,7 @@ export default function Products() {
 
               <Button
                 onClick={() => router.push("/admin/products/create")}
-                className="bg-white text-purple-600 hover:bg-gray-100 font-semibold px-6 py-2 rounded-lg shadow-md transition-colors duration-200"
+                className="bg-purple-600 text-white hover:bg-purple-700 font-semibold px-6 py-2 rounded-lg shadow-md transition-colors duration-200"
               >
                 เพิ่มสินค้าใหม่
               </Button>

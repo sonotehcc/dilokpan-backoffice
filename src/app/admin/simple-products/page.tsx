@@ -294,7 +294,7 @@ export default function SimpleProducts() {
                   className={`font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2 ${
                     importing 
                       ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
-                      : 'bg-green-100 text-green-700 hover:bg-green-200'
+                      : 'bg-blue-600 text-white hover:bg-blue-700'
                   }`}
                   disabled={loading || importing}
                 >
