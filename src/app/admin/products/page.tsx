@@ -86,6 +86,10 @@ export default function Products() {
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<string>("");
+  const [importPercent, setImportPercent] = useState(0);
+  const [sessionId, setSessionId] = useState<string>("");
   const [error, setError] = useState<string>("");
 
   // Pagination states
@@ -347,13 +351,87 @@ export default function Products() {
     }
   };
 
-  // Import function
+  // Progress tracking with Server-Sent Events
+  const trackProgress = (sessionId: string) => {
+    const token = getAuthToken();
+    
+    const eventSource = new EventSource(
+      `/api/products/excel/import-progress?sessionId=${sessionId}&token=${encodeURIComponent(token || '')}`
+    );
+
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        setImportPercent(data.progress);
+        setImportProgress(data.message);
+        
+        if (data.completed) {
+          eventSource.close();
+          setImporting(false);
+          
+          if (data.result?.error) {
+            toast.error(data.result.error);
+          } else if (data.result?.success) {
+            const result = data.result;
+            const message = `Import สำเร็จ! ประมวลผลทั้งหมด ${result.totalProcessed} รายการ\n` +
+                           `• สร้างใหม่: ${result.created} รายการ\n` +
+                           `• อัปเดต: ${result.updated} รายการ\n` +
+                           `• ข้าม: ${result.skipped} รายการ` +
+                           (result.linkedTypes ? `\n• เชื่อมโยงประเภท: ${result.linkedTypes} รายการ` : '') +
+                           (result.linkedCategories ? `\n• เชื่อมโยงหมวดหมู่: ${result.linkedCategories} รายการ` : '');
+            
+            toast.success(message, { duration: 8000 });
+            
+            if (result.errors && result.errors.length > 0) {
+              toast.error(`พบข้อผิดพลาด ${result.errors.length} รายการ ตรวจสอบ Console สำหรับรายละเอียด`);
+              console.warn('Import errors:', result.errors);
+            }
+            
+            fetchProducts(); // รีเฟรชข้อมูล
+          }
+        }
+      } catch (error) {
+        setImporting(false);
+        toast.error('เกิดข้อผิดพลาดในการติดตามความคืบหน้า');
+      }
+    };
+
+    eventSource.onerror = () => {
+      eventSource.close();
+      setImporting(false);
+      toast.error('เกิดข้อผิดพลาดในการติดตามความคืบหน้า');
+    };
+  };
+
+  // Enhanced import function with progress tracking
   const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    // ตรวจสอบขนาดไฟล์
+    const fileSizeMB = file.size / (1024 * 1024);
+    if (fileSizeMB > 50) {
+      toast.error("ไฟล์ใหญ่เกินไป กรุณาใช้ไฟล์ที่มีขนาดไม่เกิน 50MB");
+      event.target.value = "";
+      return;
+    }
+
+    // แสดงคำเตือนสำหรับไฟล์ใหญ่
+    if (fileSizeMB > 10) {
+      const confirmed = window.confirm(
+        `ไฟล์มีขนาด ${fileSizeMB.toFixed(1)} MB อาจใช้เวลาในการประมวลผลนานกว่าปกติ\nต้องการดำเนินการต่อหรือไม่?`
+      );
+      if (!confirmed) {
+        event.target.value = "";
+        return;
+      }
+    }
+
     try {
-      setLoading(true);
+      setImporting(true);
+      setImportProgress("กำลังเตรียมข้อมูล...");
+      setImportPercent(0);
+      
       const token = getAuthToken();
 
       if (!token) {
@@ -361,8 +439,16 @@ export default function Products() {
         return;
       }
 
+      // Generate session ID
+      const newSessionId = `import-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+      setSessionId(newSessionId);
+
+      // Start tracking progress
+      trackProgress(newSessionId);
+
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("sessionId", newSessionId);
 
       const response = await fetch("/api/products/excel/import", {
         method: "POST",
@@ -372,22 +458,17 @@ export default function Products() {
         body: formData,
       });
 
-      const result = await response.json();
-
-      if (response.ok) {
-        toast.success(
-          `Import สำเร็จ: อัปเดต ${result.updated} รายการ, ข้าม ${result.skipped} รายการ`
-        );
-        fetchProducts(); // Refresh data
-      } else {
+      if (!response.ok) {
+        const result = await response.json();
         throw new Error(result.error || "Import failed");
       }
     } catch (error) {
       console.error("Import error:", error);
-      toast.error("ไม่สามารถ Import ข้อมูลได้");
+      toast.error("ไม่สามารถ Import ข้อมูลได้ กรุณาลองใหม่อีกครั้ง");
+      setImporting(false);
+      setImportProgress("");
+      setImportPercent(0);
     } finally {
-      setLoading(false);
-      // Reset file input
       event.target.value = "";
     }
   };
@@ -648,14 +729,19 @@ export default function Products() {
                   accept=".xlsx,.xls"
                   onChange={handleImport}
                   className="absolute inset-0 opacity-0 cursor-pointer"
-                  disabled={loading}
+                  disabled={loading || importing}
+                  title="รองรับไฟล์ .xlsx, .xls ขนาดสูงสุด 50MB"
                 />
                 <Button
-                  className="bg-blue-600 text-white hover:bg-blue-700 font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2"
-                  disabled={loading}
+                  className={`font-semibold px-4 py-2 rounded-lg shadow-md transition-colors duration-200 flex items-center gap-2 ${
+                    importing 
+                      ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
+                      : 'bg-blue-600 text-white hover:bg-blue-700'
+                  }`}
+                  disabled={loading || importing}
                 >
-                  <span>📤</span>
-                  Import Excel
+                  <span>{importing ? '⏳' : '📤'}</span>
+                  {importing ? 'กำลัง Import...' : 'Import Excel'}
                 </Button>
               </div>
 
@@ -668,6 +754,32 @@ export default function Products() {
             </div>
           </div>
         </div>
+
+        {/* Import Progress Modal */}
+        {importing && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-8 max-w-md w-mx-4">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-purple-500 mx-auto mb-4"></div>
+                <h3 className="text-xl font-semibold text-gray-800 mb-2">กำลัง Import ข้อมูลสินค้า</h3>
+                <p className="text-gray-600 mb-4">{importProgress}</p>
+                
+                {/* Real-time Progress Bar */}
+                <div className="bg-gray-200 rounded-full h-3 mb-2">
+                  <div 
+                    className="bg-gradient-to-r from-purple-500 to-purple-600 h-3 rounded-full transition-all duration-500 ease-out"
+                    style={{width: `${importPercent}%`}}
+                  ></div>
+                </div>
+                <p className="text-sm font-medium text-gray-700 mb-4">{importPercent}% เสร็จสิ้น</p>
+                
+                <p className="text-sm text-gray-500">
+                  กรุณารอสักครู่... อย่าปิดหน้าต่างนี้
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Filter Section */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">

@@ -2,24 +2,54 @@ import { NextRequest, NextResponse } from "next/server";
 import { PrismaClient } from "@prisma/client";
 import * as XLSX from "xlsx";
 import jwt from "jsonwebtoken";
+import { setProgress } from "@/lib/progress-store";
 
 const prisma = new PrismaClient();
+const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
+const BATCH_SIZE = 200; // Batch size for processing large datasets
+
+// Helper function to verify JWT token
+function verifyToken(request: NextRequest) {
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return null;
+  }
+
+  const token = authHeader.substring(7);
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    return decoded;
+  } catch (error) {
+    return null;
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
-    // Authentication check
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    if (!token) {
+    // Verify authentication
+    const user = verifyToken(request);
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Get file from form data
     const formData = await request.formData();
     const file = formData.get("file") as File;
+    const sessionId = formData.get("sessionId") as string || `import-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 
     if (!file) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
+
+    // ตรวจสอบขนาดไฟล์ (จำกัดที่ 50MB)
+    if (file.size > 50 * 1024 * 1024) {
+      return NextResponse.json({ 
+        error: "ไฟล์ใหญ่เกินไป กรุณาใช้ไฟล์ที่มีขนาดไม่เกิน 50MB" 
+      }, { status: 400 });
+    }
+
+    // Initialize progress
+    setProgress(sessionId, 0, "กำลังอ่านไฟล์ Excel...");
 
     // Read file
     const arrayBuffer = await file.arrayBuffer();
@@ -28,12 +58,20 @@ export async function POST(request: NextRequest) {
     const worksheet = workbook.Sheets[worksheetName];
     const data = XLSX.utils.sheet_to_json(worksheet);
 
+    setProgress(sessionId, 5, `พบข้อมูล ${data.length} รายการ กำลังเตรียมประมวลผล...`);
+
+    if (data.length === 0) {
+      setProgress(sessionId, 100, "ไฟล์ว่างเปล่า", true, { error: "ไฟล์ว่างเปล่า" });
+      return NextResponse.json({ error: "ไฟล์ว่างเปล่า" }, { status: 400 });
+    }
+
     let updated = 0;
     let created = 0;
     let skipped = 0;
     const errors: string[] = [];
     let linkedTypes = 0;
     let linkedCategories = 0;
+    let processedCount = 0;
 
     // Helper function to generate slug
     const generateSlug = (name: string, code: string) => {
@@ -46,291 +84,330 @@ export async function POST(request: NextRequest) {
       return `${slug}-${Date.now()}` || code.toLowerCase();
     };
 
-    for (const row of data) {
-      try {
-        const rowData = row as any;
+    // Process data in batches to avoid memory overflow and provide progress updates
+    for (let i = 0; i < data.length; i += BATCH_SIZE) {
+      const batch = data.slice(i, i + BATCH_SIZE);
+      const batchNumber = Math.floor(i / BATCH_SIZE) + 1;
+      const totalBatches = Math.ceil(data.length / BATCH_SIZE);
+      const progressPercent = Math.round(10 + (i / data.length) * 85); // 10-95% for processing
+      
+      setProgress(sessionId, progressPercent, `กำลังประมวลผล batch ${batchNumber}/${totalBatches} (${progressPercent}%)`);
 
-        // ตรวจสอบว่ามีรหัสสินค้า
-        const productCode = rowData["รหัสสินค้า"]?.toString().trim();
-        if (!productCode) {
-          skipped++;
-          continue;
-        }
+      for (const row of batch) {
+        try {
+          processedCount++;
+          const rowData = row as any;
 
-        // หาสินค้าที่มีอยู่แล้ว
-        const existingProduct = await prisma.product.findUnique({
-          where: { code: productCode },
-        });
-
-        // เตรียมข้อมูลสำหรับอัปเดตหรือสร้างใหม่
-        const productData: any = {};
-
-        // ประมวลผลข้อมูลจาก Excel
-        if (rowData["ชื่อสินค้า"]) {
-          productData.name = rowData["ชื่อสินค้า"].toString().trim();
-        }
-
-        if (rowData["คำอธิบาย"]) {
-          productData.description = rowData["คำอธิบาย"].toString().trim();
-        }
-
-        if (rowData["ราคาปกติ"]) {
-          const price = parseFloat(rowData["ราคาปกติ"].toString());
-          if (!isNaN(price) && price >= 0) {
-            productData.price = price;
+          // ตรวจสอบว่ามีรหัสสินค้า
+          const productCode = rowData["รหัสสินค้า"]?.toString().trim();
+          if (!productCode) {
+            skipped++;
+            continue;
           }
-        }
 
-        if (rowData["ราคาสมาชิก"]) {
-          const memberPrice = parseFloat(rowData["ราคาสมาชิก"].toString());
-          if (!isNaN(memberPrice) && memberPrice >= 0) {
-            productData.memberPrice = memberPrice;
-          } else if (rowData["ราคาสมาชิก"] === "") {
-            productData.memberPrice = null;
+          // หาสินค้าที่มีอยู่แล้ว
+          const existingProduct = await prisma.product.findUnique({
+            where: { code: productCode },
+          });
+
+          // เตรียมข้อมูลสำหรับอัปเดตหรือสร้างใหม่
+          const productData: any = {};
+
+          // ประมวลผลข้อมูลจาก Excel
+          if (rowData["ชื่อสินค้า"]) {
+            productData.name = rowData["ชื่อสินค้า"].toString().trim();
           }
-        }
 
-        if (rowData["ราคาโปรโมชั่น"]) {
-          const promotionPrice = parseFloat(
-            rowData["ราคาโปรโมชั่น"].toString()
-          );
-          if (!isNaN(promotionPrice) && promotionPrice >= 0) {
-            productData.promotionPrice = promotionPrice;
-          } else if (rowData["ราคาโปรโมชั่น"] === "") {
+          if (rowData["คำอธิบาย"]) {
+            productData.description = rowData["คำอธิบาย"].toString().trim();
+          }
+
+          if (rowData["ราคาปกติ"]) {
+            const price = parseFloat(rowData["ราคาปกติ"].toString());
+            if (!isNaN(price) && price >= 0) {
+              productData.price = price;
+            }
+          }
+
+          if (rowData["ราคาสมาชิก"]) {
+            const memberPrice = parseFloat(rowData["ราคาสมาชิก"].toString());
+            if (!isNaN(memberPrice) && memberPrice >= 0) {
+              productData.memberPrice = memberPrice;
+            } else if (rowData["ราคาสมาชิก"] === "") {
+              productData.memberPrice = null;
+            }
+          }
+
+          const promo = rowData["ราคาโปรโมชั่น"];
+
+          if (promo === "" || promo === null || promo === undefined) {
             productData.promotionPrice = null;
+          } else {
+            const promotionPrice = parseFloat(promo.toString());
+            productData.promotionPrice = !isNaN(promotionPrice)
+              ? promotionPrice
+              : null;
           }
-        }
 
-        if (rowData["หน่วย"]) {
-          productData.unit = rowData["หน่วย"].toString().trim();
-        }
+          if (rowData["หน่วย"]) {
+            productData.unit = rowData["หน่วย"].toString().trim();
+          }
 
-        if (rowData["เงื่อนไขโปรโมชั่น"]) {
-          productData.conditionPromotion = rowData["เงื่อนไขโปรโมชั่น"]
-            .toString()
-            .trim();
-        }
+          const condition = rowData["เงื่อนไขโปรโมชั่น"];
 
-        if (rowData["รูปสินค้าหลัก"]) {
-          productData.productImage = rowData["รูปสินค้าหลัก"].toString().trim();
-        }
+          productData.conditionPromotion =
+            condition && condition.toString().trim() !== ""
+              ? condition.toString().trim()
+              : null;
 
-        if (rowData["รูปป้ายราคา"]) {
-          productData.labelImage = rowData["รูปป้ายราคา"].toString().trim();
-        }
+          if (rowData["รูปสินค้าหลัก"]) {
+            productData.productImage = rowData["รูปสินค้าหลัก"].toString().trim();
+          }
 
-        if (rowData["รูปโปรโมชั่น"]) {
-          productData.promotionImage = rowData["รูปโปรโมชั่น"]
-            .toString()
-            .trim();
-        }
+          if (rowData["รูปป้ายราคา"]) {
+            productData.labelImage = rowData["รูปป้ายราคา"].toString().trim();
+          }
 
-        if (rowData["แท็ก"]) {
-          const tag = rowData["แท็ก"].toString().trim();
-          productData.isPopular = tag === "ถูกชัวร์ ขายก็รวย ใช้ก็ดี";
-        }
+          if (rowData["รูปโปรโมชั่น"]) {
+            productData.promotionImage = rowData["รูปโปรโมชั่น"]
+              .toString()
+              .trim();
+          }
 
-        if (rowData["สถานะ"]) {
-          const status = rowData["สถานะ"].toString().trim();
-          productData.isActive = status === "ใช้งาน";
-        }
+          if (rowData["แท็ก"]) {
+            const tag = rowData["แท็ก"].toString().trim();
+            productData.isPopular = tag === "ถูกชัวร์ ขายก็รวย ใช้ก็ดี";
+          }
 
-        // ประมวลผลประเภทสินค้าและหมวดหมู่สินค้า
-        const productTypeIds: number[] = [];
-        const categoryIds: number[] = [];
+          if (rowData["สถานะ"]) {
+            const status = rowData["สถานะ"].toString().trim();
+            productData.isActive = status === "ใช้งาน";
+          }
 
-        // ประมวลผลประเภทสินค้า
-        if (rowData["ประเภทสินค้า"]) {
-          const productTypeNames = rowData["ประเภทสินค้า"]
-            .toString()
-            .split(",")
-            .map((name: string) => name.trim())
-            .filter((name: string) => name.length > 0);
+          // ประมวลผลประเภทสินค้าและหมวดหมู่สินค้า
+          const productTypeIds: number[] = [];
+          const categoryIds: number[] = [];
 
-          for (const typeName of productTypeNames) {
-            const existingType = await prisma.productType.findFirst({
-              where: {
-                name: {
-                  equals: typeName,
-                  mode: "insensitive",
+          // ประมวลผลประเภทสินค้า
+          if (rowData["ประเภทสินค้า"]) {
+            const productTypeNames = rowData["ประเภทสินค้า"]
+              .toString()
+              .split(",")
+              .map((name: string) => name.trim())
+              .filter((name: string) => name.length > 0);
+
+            for (const typeName of productTypeNames) {
+              const existingType = await prisma.productType.findFirst({
+                where: {
+                  name: {
+                    equals: typeName,
+                    mode: "insensitive",
+                  },
+                  isActive: true,
                 },
-                isActive: true,
-              },
-            });
-
-            if (existingType) {
-              productTypeIds.push(existingType.id);
-              linkedTypes++;
-            }
-          }
-        }
-
-        // ประมวลผลหมวดหมู่สินค้า
-        if (rowData["หมวดหมู่สินค้า"]) {
-          const categoryNames = rowData["หมวดหมู่สินค้า"]
-            .toString()
-            .split(",")
-            .map((name: string) => name.trim())
-            .filter((name: string) => name.length > 0);
-
-          for (const categoryName of categoryNames) {
-            const existingCategory = await prisma.category.findFirst({
-              where: {
-                name: {
-                  equals: categoryName,
-                  mode: "insensitive",
-                },
-                isActive: true,
-              },
-            });
-
-            if (existingCategory) {
-              categoryIds.push(existingCategory.id);
-              linkedCategories++;
-            }
-          }
-        }
-
-        if (existingProduct) {
-          // อัปเดตสินค้าที่มีอยู่แล้ว
-          if (Object.keys(productData).length > 0 || productTypeIds.length > 0 || categoryIds.length > 0) {
-            // อัปเดตข้อมูลสินค้า
-            await prisma.product.update({
-              where: { code: productCode },
-              data: {
-                ...productData,
-                updatedAt: new Date(),
-              },
-            });
-
-            // จัดการการเชื่อมโยงประเภทสินค้า
-            if (productTypeIds.length > 0) {
-              // ลบการเชื่อมโยงเดิม
-              await prisma.productTypeRelation.deleteMany({
-                where: { productId: existingProduct.id },
               });
-              // เพิ่มการเชื่อมโยงใหม่
+
+              if (existingType) {
+                productTypeIds.push(existingType.id);
+                linkedTypes++;
+              }
+            }
+          }
+
+          // ประมวลผลหมวดหมู่สินค้า
+          if (rowData["หมวดหมู่สินค้า"]) {
+            const categoryNames = rowData["หมวดหมู่สินค้า"]
+              .toString()
+              .split(",")
+              .map((name: string) => name.trim())
+              .filter((name: string) => name.length > 0);
+
+            for (const categoryName of categoryNames) {
+              const existingCategory = await prisma.category.findFirst({
+                where: {
+                  name: {
+                    equals: categoryName,
+                    mode: "insensitive",
+                  },
+                  isActive: true,
+                },
+              });
+
+              if (existingCategory) {
+                categoryIds.push(existingCategory.id);
+                linkedCategories++;
+              }
+            }
+          }
+
+          if (existingProduct) {
+            // อัปเดตสินค้าที่มีอยู่แล้ว
+            if (
+              Object.keys(productData).length > 0 ||
+              productTypeIds.length > 0 ||
+              categoryIds.length > 0
+            ) {
+              // อัปเดตข้อมูลสินค้า
+              await prisma.product.update({
+                where: { code: productCode },
+                data: {
+                  ...productData,
+                  updatedAt: new Date(),
+                },
+              });
+
+              // จัดการการเชื่อมโยงประเภทสินค้า
+              if (productTypeIds.length > 0) {
+                // ลบการเชื่อมโยงเดิม
+                await prisma.productTypeRelation.deleteMany({
+                  where: { productId: existingProduct.id },
+                });
+                // เพิ่มการเชื่อมโยงใหม่
+                await prisma.productTypeRelation.createMany({
+                  data: productTypeIds.map((typeId) => ({
+                    productId: existingProduct.id,
+                    typeId: typeId,
+                  })),
+                });
+              }
+
+              // จัดการการเชื่อมโยงหมวดหมู่สินค้า
+              if (categoryIds.length > 0) {
+                // ลบการเชื่อมโยงเดิม
+                await prisma.productCategoryRelation.deleteMany({
+                  where: { productId: existingProduct.id },
+                });
+                // เพิ่มการเชื่อมโยงใหม่
+                await prisma.productCategoryRelation.createMany({
+                  data: categoryIds.map((categoryId) => ({
+                    productId: existingProduct.id,
+                    categoryId: categoryId,
+                  })),
+                });
+              }
+
+              updated++;
+            } else {
+              skipped++;
+            }
+          } else {
+            // สร้างสินค้าใหม่
+            const productName = productData.name || `สินค้า ${productCode}`;
+            const productPrice = productData.price || 0;
+
+            // ตรวจสอบข้อมูลที่จำเป็นสำหรับการสร้างสินค้าใหม่
+            if (!productName || productPrice < 0) {
+              skipped++;
+              if (errors.length < 50) {
+                errors.push(
+                  `รหัสสินค้า ${productCode}: ข้อมูลไม่ครบถ้วนสำหรับการสร้างสินค้าใหม่`
+                );
+              }
+              continue;
+            }
+
+            // สร้าง slug ที่ไม่ซ้ำ
+            let baseSlug = generateSlug(productName, productCode);
+            let slug = baseSlug;
+            let counter = 1;
+
+            // ตรวจสอบว่า slug ซ้ำหรือไม่
+            while (await prisma.product.findUnique({ where: { slug } })) {
+              slug = `${baseSlug}-${counter}`;
+              counter++;
+            }
+
+            const newProduct = await prisma.product.create({
+              data: {
+                code: productCode,
+                name: productName,
+                slug,
+                price: productPrice,
+                description: productData.description || null,
+                memberPrice: productData.memberPrice || null,
+                promotionPrice: productData.promotionPrice || null,
+                unit: productData.unit || null,
+                conditionPromotion: productData.conditionPromotion || null,
+                productImage: productData.productImage || null,
+                labelImage: productData.labelImage || null,
+                promotionImage: productData.promotionImage || null,
+                isActive:
+                  productData.isActive !== undefined
+                    ? productData.isActive
+                    : true,
+                isPopular:
+                  productData.isPopular !== undefined
+                    ? productData.isPopular
+                    : false,
+                sortOrder: 0,
+              },
+            });
+
+            // เชื่อมโยงกับประเภทสินค้า
+            if (productTypeIds.length > 0) {
               await prisma.productTypeRelation.createMany({
-                data: productTypeIds.map(typeId => ({
-                  productId: existingProduct.id,
+                data: productTypeIds.map((typeId) => ({
+                  productId: newProduct.id,
                   typeId: typeId,
                 })),
               });
             }
 
-            // จัดการการเชื่อมโยงหมวดหมู่สินค้า
+            // เชื่อมโยงกับหมวดหมู่สินค้า
             if (categoryIds.length > 0) {
-              // ลบการเชื่อมโยงเดิม
-              await prisma.productCategoryRelation.deleteMany({
-                where: { productId: existingProduct.id },
-              });
-              // เพิ่มการเชื่อมโยงใหม่
               await prisma.productCategoryRelation.createMany({
-                data: categoryIds.map(categoryId => ({
-                  productId: existingProduct.id,
+                data: categoryIds.map((categoryId) => ({
+                  productId: newProduct.id,
                   categoryId: categoryId,
                 })),
               });
             }
-
-            updated++;
-          } else {
-            skipped++;
+            created++;
           }
-        } else {
-          // สร้างสินค้าใหม่
-          const productName = productData.name || `สินค้า ${productCode}`;
-          const productPrice = productData.price || 0;
-
-          // ตรวจสอบข้อมูลที่จำเป็นสำหรับการสร้างสินค้าใหม่
-          if (!productName || productPrice < 0) {
-            skipped++;
-            errors.push(
-              `รหัสสินค้า ${productCode}: ข้อมูลไม่ครบถ้วนสำหรับการสร้างสินค้าใหม่`
-            );
-            continue;
+        } catch (error) {
+          console.error("Error processing row:", error);
+          skipped++;
+          if (errors.length < 50) {
+            errors.push(`เกิดข้อผิดพลาดในแถว ${processedCount}: ${(error as Error).message}`);
           }
-
-          // สร้าง slug ที่ไม่ซ้ำ
-          let baseSlug = generateSlug(productName, productCode);
-          let slug = baseSlug;
-          let counter = 1;
-
-          // ตรวจสอบว่า slug ซ้ำหรือไม่
-          while (await prisma.product.findUnique({ where: { slug } })) {
-            slug = `${baseSlug}-${counter}`;
-            counter++;
-          }
-
-          const newProduct = await prisma.product.create({
-            data: {
-              code: productCode,
-              name: productName,
-              slug,
-              price: productPrice,
-              description: productData.description || null,
-              memberPrice: productData.memberPrice || null,
-              promotionPrice: productData.promotionPrice || null,
-              unit: productData.unit || null,
-              conditionPromotion: productData.conditionPromotion || null,
-              productImage: productData.productImage || null,
-              labelImage: productData.labelImage || null,
-              promotionImage: productData.promotionImage || null,
-              isActive:
-                productData.isActive !== undefined
-                  ? productData.isActive
-                  : true,
-              isPopular:
-                productData.isPopular !== undefined
-                  ? productData.isPopular
-                  : false,
-              sortOrder: 0,
-            },
-          });
-
-          // เชื่อมโยงกับประเภทสินค้า
-          if (productTypeIds.length > 0) {
-            await prisma.productTypeRelation.createMany({
-              data: productTypeIds.map(typeId => ({
-                productId: newProduct.id,
-                typeId: typeId,
-              })),
-            });
-          }
-
-          // เชื่อมโยงกับหมวดหมู่สินค้า
-          if (categoryIds.length > 0) {
-            await prisma.productCategoryRelation.createMany({
-              data: categoryIds.map(categoryId => ({
-                productId: newProduct.id,
-                categoryId: categoryId,
-              })),
-            });
-          }
-          created++;
         }
-      } catch (error) {
-        console.error("Error processing row:", error);
-        skipped++;
-        errors.push(`เกิดข้อผิดพลาดในแถว: ${JSON.stringify(row)}`);
       }
+
+      // Update progress after each batch
+      const currentPercent = Math.round(10 + ((i + batch.length) / data.length) * 85);
+      setProgress(sessionId, currentPercent, `เสร็จสิ้น batch ${batchNumber}/${totalBatches} (+${batch.length} รายการ)`);
     }
 
-    return NextResponse.json({
+    const result = {
       success: true,
-      message: "Import completed",
-      updated,
+      message: "Import completed successfully",
       created,
+      updated,
       skipped,
       linkedTypes,
       linkedCategories,
-      errors: errors.slice(0, 10), // แสดงแค่ 10 error แรก
-    });
+      totalProcessed: data.length,
+      errors: errors.slice(0, 20), // แสดง 20 error แรก
+      sessionId
+    };
+
+    setProgress(sessionId, 100, "เสร็จสิ้นการ Import", true, result);
+
+    return NextResponse.json(result);
   } catch (error) {
     console.error("Import error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    
+    // Set error progress if sessionId exists
+    try {
+      const formData = await request.formData();
+      const sessionId = formData.get("sessionId") as string;
+      if (sessionId) {
+        setProgress(sessionId, 100, "เกิดข้อผิดพลาดในการ Import", true, { error: "เกิดข้อผิดพลาดในการ Import ข้อมูล" });
+      }
+    } catch {}
+    
+    return NextResponse.json({ 
+      error: "เกิดข้อผิดพลาดในการ Import ข้อมูล" 
+    }, { status: 500 });
   }
 }
