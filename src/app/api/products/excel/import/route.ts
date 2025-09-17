@@ -114,74 +114,127 @@ export async function POST(request: NextRequest) {
           const productData: any = {};
 
           // ประมวลผลข้อมูลจาก Excel
-          if (rowData["ชื่อสินค้า"]) {
-            productData.name = rowData["ชื่อสินค้า"].toString().trim();
-          }
-
-          if (rowData["คำอธิบาย"]) {
-            productData.description = rowData["คำอธิบาย"].toString().trim();
-          }
-
-          if (rowData["ราคาปกติ"]) {
-            const price = parseFloat(rowData["ราคาปกติ"].toString());
-            if (!isNaN(price) && price >= 0) {
-              productData.price = price;
+          if ("ชื่อสินค้า" in rowData) {
+            const name = rowData["ชื่อสินค้า"];
+            if (name === "" || name === null || name === undefined) {
+              productData.name = null;
+            } else {
+              productData.name = name.toString().trim();
             }
           }
 
-          if (rowData["ราคาสมาชิก"]) {
-            const memberPrice = parseFloat(rowData["ราคาสมาชิก"].toString());
-            if (!isNaN(memberPrice) && memberPrice >= 0) {
-              productData.memberPrice = memberPrice;
-            } else if (rowData["ราคาสมาชิก"] === "") {
+          if ("คำอธิบาย" in rowData) {
+            const description = rowData["คำอธิบาย"];
+            if (description === "" || description === null || description === undefined) {
+              productData.description = null;
+            } else {
+              productData.description = description.toString().trim();
+            }
+          }
+
+          if ("ราคาปกติ" in rowData) {
+            const regularPrice = rowData["ราคาปกติ"];
+            if (regularPrice === "" || regularPrice === null || regularPrice === undefined) {
+              productData.price = null;
+            } else {
+              const price = parseFloat(regularPrice.toString());
+              if (!isNaN(price) && price >= 0) {
+                productData.price = price;
+              }
+            }
+          }
+
+          if ("ราคาสมาชิก" in rowData) {
+            const memberPrice = rowData["ราคาสมาชิก"];
+            if (memberPrice === "" || memberPrice === null || memberPrice === undefined) {
               productData.memberPrice = null;
+            } else {
+              const price = parseFloat(memberPrice.toString());
+              if (!isNaN(price) && price >= 0) {
+                productData.memberPrice = price;
+              } else {
+                productData.memberPrice = null;
+              }
             }
           }
 
-          const promo = rowData["ราคาโปรโมชั่น"];
-
-          if (promo === "" || promo === null || promo === undefined) {
-            productData.promotionPrice = null;
-          } else {
-            const promotionPrice = parseFloat(promo.toString());
-            productData.promotionPrice = !isNaN(promotionPrice)
-              ? promotionPrice
-              : null;
+          if ("ราคาโปรโมชั่น" in rowData) {
+            const promo = rowData["ราคาโปรโมชั่น"];
+            if (promo === "" || promo === null || promo === undefined) {
+              productData.promotionPrice = null;
+            } else {
+              const promotionPrice = parseFloat(promo.toString());
+              productData.promotionPrice = !isNaN(promotionPrice)
+                ? promotionPrice
+                : null;
+            }
           }
 
-          if (rowData["หน่วย"]) {
-            productData.unit = rowData["หน่วย"].toString().trim();
+          if ("หน่วย" in rowData) {
+            const unit = rowData["หน่วย"];
+            if (unit === "" || unit === null || unit === undefined) {
+              productData.unit = null;
+            } else {
+              productData.unit = unit.toString().trim();
+            }
           }
 
-          const condition = rowData["เงื่อนไขโปรโมชั่น"];
-
-          productData.conditionPromotion =
-            condition && condition.toString().trim() !== ""
-              ? condition.toString().trim()
-              : null;
-
-          if (rowData["รูปสินค้าหลัก"]) {
-            productData.productImage = rowData["รูปสินค้าหลัก"].toString().trim();
+          if ("เงื่อนไขโปรโมชั่น" in rowData) {
+            const condition = rowData["เงื่อนไขโปรโมชั่น"];
+            if (condition === "" || condition === null || condition === undefined) {
+              productData.conditionPromotion = null;
+            } else {
+              productData.conditionPromotion = condition.toString().trim() !== ""
+                ? condition.toString().trim()
+                : null;
+            }
           }
 
-          if (rowData["รูปป้ายราคา"]) {
-            productData.labelImage = rowData["รูปป้ายราคา"].toString().trim();
+          if ("รูปสินค้าหลัก" in rowData) {
+            const productImage = rowData["รูปสินค้าหลัก"];
+            if (productImage === "" || productImage === null || productImage === undefined) {
+              productData.productImage = null;
+            } else {
+              productData.productImage = productImage.toString().trim();
+            }
           }
 
-          if (rowData["รูปโปรโมชั่น"]) {
-            productData.promotionImage = rowData["รูปโปรโมชั่น"]
-              .toString()
-              .trim();
+          if ("รูปป้ายราคา" in rowData) {
+            const labelImage = rowData["รูปป้ายราคา"];
+            if (labelImage === "" || labelImage === null || labelImage === undefined) {
+              productData.labelImage = null;
+            } else {
+              productData.labelImage = labelImage.toString().trim();
+            }
           }
 
-          if (rowData["แท็ก"]) {
-            const tag = rowData["แท็ก"].toString().trim();
-            productData.isPopular = tag === "ถูกชัวร์ ขายก็รวย ใช้ก็ดี";
+          if ("รูปโปรโมชั่น" in rowData) {
+            const promotionImage = rowData["รูปโปรโมชั่น"];
+            if (promotionImage === "" || promotionImage === null || promotionImage === undefined) {
+              productData.promotionImage = null;
+            } else {
+              productData.promotionImage = promotionImage.toString().trim();
+            }
           }
 
-          if (rowData["สถานะ"]) {
-            const status = rowData["สถานะ"].toString().trim();
-            productData.isActive = status === "ใช้งาน";
+          if ("แท็ก" in rowData) {
+            const tag = rowData["แท็ก"];
+            if (tag === "" || tag === null || tag === undefined) {
+              productData.isPopular = false;
+            } else {
+              const tagValue = tag.toString().trim();
+              productData.isPopular = tagValue === "ถูกชัวร์ ขายก็รวย ใช้ก็ดี";
+            }
+          }
+
+          if ("สถานะ" in rowData) {
+            const status = rowData["สถานะ"];
+            if (status === "" || status === null || status === undefined) {
+              // ไม่ต้องกำหนดค่า isActive ถ้าไม่มีข้อมูล
+            } else {
+              const statusValue = status.toString().trim();
+              productData.isActive = statusValue === "ใช้งาน";
+            }
           }
 
           // ประมวลผลประเภทสินค้าและหมวดหมู่สินค้า
