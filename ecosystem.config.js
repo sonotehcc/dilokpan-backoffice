@@ -8,7 +8,7 @@ module.exports = {
     exec_mode: 'fork',
     max_memory_restart: '1400M',  // restart ถ้า memory เกิน 1.4GB
     node_args: '--max-old-space-size=1536',  // จำกัด Node.js memory ที่ 1.5GB
-    cwd: '/dilokpan-backoffice',
+    cwd: '/root/dilokpan-backoffice',
     env: {
       NODE_ENV: 'production',
       PORT: 3000
