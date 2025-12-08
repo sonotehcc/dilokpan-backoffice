@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import prisma from "@/lib/prisma";
 import * as XLSX from "xlsx";
 import jwt from "jsonwebtoken";
 import { setProgress } from "@/lib/progress-store";
 
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
 const BATCH_SIZE = 200; // Batch size for processing large datasets
 

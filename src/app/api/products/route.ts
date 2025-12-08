@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import prisma from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
 
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
 
 // Helper function to verify JWT token
@@ -31,21 +30,25 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
-    const limit = parseInt(searchParams.get("limit") || "10");
+
+    // จำกัด limit สูงสุดที่ 100 เพื่อป้องกัน memory leak
+    const MAX_LIMIT = 100;
+    const requestedLimit = parseInt(searchParams.get("limit") || "10");
+    const limit = Math.min(requestedLimit, MAX_LIMIT);
+
     const search = searchParams.get("search") || "";
     const typeId = searchParams.get("typeId");
     const categoryId = searchParams.get("categoryId");
 
-    const all = searchParams.get("all") === "true";
     const isActive = searchParams.get("isActive") === "true";
     const isPromotion = searchParams.get("isPromotion") === "true";
-    
+
     // เพิ่ม filter สำหรับ popular และ featured
     const isPopular = searchParams.get("isPopular") === "true";
     const isFeatured = searchParams.get("isFeatured") === "true";
 
-    const skip = all ? 0 : (page - 1) * limit;
-    const take = all ? undefined : limit;
+    const skip = (page - 1) * limit;
+    const take = limit;
 
     // Build where clause
     const where: any = {};
@@ -128,10 +131,8 @@ export async function GET(request: NextRequest) {
       where.promotionPrice = { not: null };
     }
 
-    // Active filter - ไม่ filter isActive ถ้าเป็น all=true
-    if (!all) {
-      where.isActive = isActive;
-    }
+    // Active filter
+    where.isActive = isActive;
 
     const [products, total] = await Promise.all([
       prisma.product.findMany({

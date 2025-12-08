@@ -19,10 +19,12 @@ model Admin {
 
   // ความสัมพันธ์กับ Department (Admin สามารถเป็นผู้จัดการหลายแผนกได้)
   managedDepartments Department[]
-  
+
   // ความสัมพันธ์กับ JobOrder (Admin สามารถได้รับมอบหมายงานได้หลายงาน)
   assignedJobs JobOrder[] @relation("JobAdminAssignee")
 
+  @@index([status])
+  @@index([createdAt])
   @@map("admins")
 }
 
@@ -41,6 +43,8 @@ model Department {
   // ความสัมพันธ์กับ Employee (แผนกมีพนักงานหลายคน)
   employees Employee[]
 
+  @@index([status])
+  @@index([createdAt])
   @@map("departments")
 }
 
@@ -64,6 +68,9 @@ model Employee {
   // ความสัมพันธ์กับ JobOrder (พนักงานสามารถได้รับมอบหมายงานได้หลายงาน)
   assignedJobs  JobOrder[] @relation("JobAssignee")
 
+  @@index([departmentId])
+  @@index([status])
+  @@index([createdAt])
   @@map("employees")
 }
 
@@ -88,6 +95,10 @@ model ProductType {
   // ความสัมพันธ์กับ Product (Many-to-Many)
   products ProductTypeRelation[]
 
+  @@index([isActive])
+  @@index([sortOrder])
+  @@index([isPopular])
+  @@index([isFeatured])
   @@map("product_types")
 }
 
@@ -114,6 +125,11 @@ model Category {
   products ProductCategoryRelation[]
 
   @@unique([slug, typeId]) // slug ต้องไม่ซ้ำในแต่ละ type
+  @@index([typeId])
+  @@index([isActive])
+  @@index([sortOrder])
+  @@index([isPopular])
+  @@index([isFeatured])
   @@map("categories")
 }
 
@@ -155,6 +171,11 @@ model Product {
   // ความสัมพันธ์กับ Category (Many-to-Many)
   categories ProductCategoryRelation[]
 
+  @@index([code])
+  @@index([isActive, sortOrder])
+  @@index([isActive, createdAt])
+  @@index([isPopular])
+  @@index([createdAt])
   @@map("products")
 }
 
@@ -170,6 +191,8 @@ model ProductTypeRelation {
   type    ProductType @relation(fields: [typeId], references: [id], onDelete: Cascade)
 
   @@unique([productId, typeId])
+  @@index([productId])
+  @@index([typeId])
   @@map("product_type_relations")
 }
 
@@ -185,6 +208,8 @@ model ProductCategoryRelation {
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@unique([productId, categoryId])
+  @@index([productId])
+  @@index([categoryId])
   @@map("product_category_relations")
 }
 
@@ -234,6 +259,10 @@ model JobOrder {
   // ความสัมพันธ์กับ Admin (ผู้ที่ได้รับมอบหมาย)
   adminAssignee Admin? @relation("JobAdminAssignee", fields: [adminAssigneeId], references: [id])
 
+  @@index([status])
+  @@index([createdAt])
+  @@index([assigneeId])
+  @@index([adminAssigneeId])
   @@map("job_orders")
 }
 

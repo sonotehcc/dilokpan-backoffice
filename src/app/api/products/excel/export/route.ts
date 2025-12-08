@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import prisma from "@/lib/prisma";
 import * as XLSX from 'xlsx';
 import jwt from 'jsonwebtoken';
-
-const prisma = new PrismaClient();
 
 export async function GET(request: NextRequest) {
   try {
@@ -96,30 +94,50 @@ export async function GET(request: NextRequest) {
       ];
     }
 
-    // Fetch products with all related data
-    const products = await prisma.product.findMany({
-      where,
-      include: {
-        types: {
-          include: {
-            type: true,
+    // Fetch products with cursor-based pagination to prevent memory overflow
+    // จำกัดสูงสุด 10,000 รายการต่อ export
+    const MAX_EXPORT = 10000;
+    const BATCH_SIZE = 1000;
+
+    let allProducts: any[] = [];
+    let cursor: number | undefined = undefined;
+    let fetchedCount = 0;
+
+    while (fetchedCount < MAX_EXPORT) {
+      const batch = await prisma.product.findMany({
+        where,
+        take: BATCH_SIZE,
+        skip: cursor ? 1 : 0,
+        cursor: cursor ? { id: cursor } : undefined,
+        include: {
+          types: {
+            select: {
+              type: { select: { id: true, name: true } }
+            },
           },
-        },
-        categories: {
-          include: {
-            category: {
-              include: {
-                type: true,
-              },
+          categories: {
+            select: {
+              category: { select: { id: true, name: true } }
             },
           },
         },
-      },
-      orderBy: [
-        { sortOrder: 'asc' },
-        { createdAt: 'desc' },
-      ],
-    });
+        orderBy: [
+          { sortOrder: 'asc' },
+          { createdAt: 'desc' },
+        ],
+      });
+
+      if (batch.length === 0) break;
+
+      allProducts.push(...batch);
+      fetchedCount += batch.length;
+      cursor = batch[batch.length - 1].id;
+
+      // ถ้า batch น้อยกว่า BATCH_SIZE แสดงว่าหมดแล้ว
+      if (batch.length < BATCH_SIZE) break;
+    }
+
+    const products = allProducts;
 
     // Transform data for Excel
     const excelData = products.map((product) => ({
@@ -132,8 +150,8 @@ export async function GET(request: NextRequest) {
       'หน่วย': product.unit || '',
       'เงื่อนไขโปรโมชั่น': product.conditionPromotion || '',
       'แท็ก': product.isPopular ? 'ถูกชัวร์ ขายก็รวย ใช้ก็ดี' : '',
-      'ประเภทสินค้า': product.types.map(t => t.type.name).join(', '),
-      'หมวดหมู่สินค้า': product.categories.map(c => c.category.name).join(', '),
+      'ประเภทสินค้า': product.types?.map((t: any) => t.type?.name).filter(Boolean).join(', ') || '',
+      'หมวดหมู่สินค้า': product.categories?.map((c: any) => c.category?.name).filter(Boolean).join(', ') || '',
       'รูปสินค้าหลัก': product.productImage || '',
       'รูปป้ายราคา': product.labelImage || '',
       'รูปโปรโมชั่น': product.promotionImage || '',

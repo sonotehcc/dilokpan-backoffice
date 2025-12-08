@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: postgres_dilokphan
+    restart: unless-stopped
+    mem_limit: 900m
+    command: >
+      postgres
+      -c shared_buffers=128MB
+      -c work_mem=2MB
+      -c maintenance_work_mem=64MB
+      -c effective_cache_size=512MB
+      -c wal_buffers=8MB
+      -c max_wal_size=512MB
+      -c min_wal_size=80MB
+      -c max_connections=20
+      -c random_page_cost=1.1
+      -c checkpoint_completion_target=0.9
+      -c timezone=Asia/Bangkok
+      -c huge_pages=off
+      -c statement_timeout=30000
+      -c idle_in_transaction_session_timeout=60000
+      -c log_min_duration_statement=1000
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-user_dilokpan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-u9IuVDXvMgwE9YaV}
+      POSTGRES_DB: ${POSTGRES_DB:-db_dilokpan_prod}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import prisma from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
 
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "YOUR_SECRET_KEY";
 
 // Helper function to verify JWT token

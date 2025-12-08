@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import prisma from "@/lib/prisma";
 import jwt from 'jsonwebtoken';
 
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || 'YOUR_SECRET_KEY';
 
 function verifyToken(request: NextRequest) {
@@ -28,17 +27,21 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const all = searchParams.get('all') === 'true';
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+
+    // จำกัด limit สูงสุดที่ 100
+    const MAX_LIMIT = 100;
+    const requestedLimit = parseInt(searchParams.get('limit') || '10');
+    const limit = Math.min(requestedLimit, MAX_LIMIT);
+
     const search = searchParams.get('search') || '';
     const includeInactive = searchParams.get('includeInactive') === 'true';
     const typeId = searchParams.get('typeId');
     const isPopular = searchParams.get('isPopular') === 'true';
     const isFeatured = searchParams.get('isFeatured') === 'true';
 
-    const skip = all ? 0 : (page - 1) * limit;
-    const take = all ? undefined : limit;
+    const skip = (page - 1) * limit;
+    const take = limit;
 
     // Build where condition
     const where: any = {};
