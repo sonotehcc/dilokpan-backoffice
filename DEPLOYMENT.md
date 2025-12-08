@@ -125,6 +125,9 @@ docker-compose up -d
 # รอ 10 วินาที ให้ Postgres start เสร็จ
 sleep 10
 
+docker cp backup2.sql postgres_dilokphan:/tmp/backup.sql
+docker exec -it postgres_dilokphan psql -U user_dilokpan -d db_dilokpan_prod -f /tmp/backup.sql
+
 # Run migrations และสร้าง indexes (สำคัญมาก!)
 npx prisma migrate deploy
 npx prisma generate

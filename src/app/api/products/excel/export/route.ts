@@ -104,7 +104,7 @@ export async function GET(request: NextRequest) {
     let fetchedCount = 0;
 
     while (fetchedCount < MAX_EXPORT) {
-      const batch = await prisma.product.findMany({
+      const batch: any[] = await prisma.product.findMany({
         where,
         take: BATCH_SIZE,
         skip: cursor ? 1 : 0,
