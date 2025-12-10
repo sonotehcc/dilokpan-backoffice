@@ -4,8 +4,10 @@ import { PrismaClient } from '@prisma/client';
 const globalForPrisma = global as unknown as { prisma: PrismaClient };
 
 export const prisma = globalForPrisma.prisma || new PrismaClient({
-  log: ['error', 'warn'], // Reduce logging in production
+  log: process.env.NODE_ENV === 'production' ? ['error'] : ['error', 'warn'],
   errorFormat: 'minimal',
+  // Connection pool management is handled by DATABASE_URL parameters
+  // ?connection_limit=5&pool_timeout=20&connect_timeout=10
 });
 
 if (process.env.NODE_ENV !== 'production') {

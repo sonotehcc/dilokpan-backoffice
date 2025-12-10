@@ -101,7 +101,7 @@ free -h
 ```bash
 # Clone repository
 cd /
-sudo git clone <your-repo-url> dilokpan-backoffice
+sudo git clone git@gitlab.com:sonotehccs/dilokpan-backoffice.git
 cd /dilokpan-backoffice
 
 # เปลี่ยน permission
@@ -205,7 +205,7 @@ sudo systemctl restart nginx
 
 ```bash
 sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d your-domain.com
+sudo certbot --nginx -d dilokphan.com
 ```
 
 ---

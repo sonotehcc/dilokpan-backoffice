@@ -243,13 +243,11 @@ export async function GET() {
   } catch (error) {
     console.error('Dashboard API Error:', error);
     return NextResponse.json(
-      { 
-        success: false, 
-        error: 'เกิดข้อผิดพลาดในการดึงข้อมูล dashboard' 
+      {
+        success: false,
+        error: 'เกิดข้อผิดพลาดในการดึงข้อมูล dashboard'
       },
       { status: 500 }
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }

@@ -34,13 +34,11 @@ export async function GET() {
   } catch (error) {
     console.error('Job types API Error:', error);
     return NextResponse.json(
-      { 
-        success: false, 
-        error: 'เกิดข้อผิดพลาดในการดึงข้อมูลประเภทงาน' 
+      {
+        success: false,
+        error: 'เกิดข้อผิดพลาดในการดึงข้อมูลประเภทงาน'
       },
       { status: 500 }
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
