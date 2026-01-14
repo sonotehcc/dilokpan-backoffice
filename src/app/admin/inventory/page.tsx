@@ -117,6 +117,12 @@ export default function InventoryPage() {
     router.push(`/admin/inventory/${encodeURIComponent(item.barcode)}?location=${encodeURIComponent(location)}`);
   };
 
+  const handleViewLocation = (location: string) => {
+    if (location && location !== '-') {
+      router.push(`/admin/inventory/location/${encodeURIComponent(location)}`);
+    }
+  };
+
   const handleAdd = () => {
     setFormData({
       barcode: "",
@@ -366,7 +372,14 @@ export default function InventoryPage() {
     transactionDateTimeDisplay: item.lastTransactionDateTime || '-',
     quantityDisplay: item.totalQuantity.toLocaleString(),
     unitDisplay: item.unit,
-    shelfLocationDisplay: item.shelfLocation || '-',
+    shelfLocationDisplay: item.shelfLocation ? (
+      <button
+        onClick={() => handleViewLocation(item.shelfLocation!)}
+        className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
+      >
+        {item.shelfLocation}
+      </button>
+    ) : '-',
     notesDisplay: '-', // หมายเหตุจะแสดงในหน้า detail
   }));
 
