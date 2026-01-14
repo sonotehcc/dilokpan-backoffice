@@ -13,7 +13,7 @@ interface JWTPayload {
 
 interface ParsedTransaction {
   action: 'IN' | 'OUT' | 'MOVE';
-  datetime: Date;
+  datetimeString: string;
   quantity: number;
 }
 
@@ -26,6 +26,7 @@ interface ParseResult {
 /**
  * Parse transaction format: {action}{YYYYMMDDHHmm}-{quantity}
  * Examples: in256901112319-28, out256901112329-93, move256901102026-15
+ * Returns the original transaction string for storage
  */
 function parseTransactionFormat(text: string): ParseResult {
   const trimmed = text.trim();
@@ -50,7 +51,7 @@ function parseTransactionFormat(text: string): ParseResult {
     return { success: false, error: `Action ไม่ถูกต้อง: ${actionRaw}` };
   }
 
-  // Parse datetime components
+  // Parse datetime components for validation
   const yearBE = parseInt(datetimeStr.substring(0, 4)); // พ.ศ.
   const month = parseInt(datetimeStr.substring(4, 6));
   const day = parseInt(datetimeStr.substring(6, 8));
@@ -74,17 +75,6 @@ function parseTransactionFormat(text: string): ParseResult {
     return { success: false, error: `นาทีไม่ถูกต้อง: ${minute}` };
   }
 
-  // Convert Buddhist Era to Anno Domini (พ.ศ. → ค.ศ.)
-  const yearAD = yearBE - 543;
-
-  // Create Date object
-  const datetime = new Date(yearAD, month - 1, day, hour, minute);
-
-  // Validate date exists (handles Feb 30, etc.)
-  if (isNaN(datetime.getTime())) {
-    return { success: false, error: `วันที่ไม่ถูกต้อง: ${yearBE}/${month}/${day}` };
-  }
-
   // Parse quantity (keep negative values)
   const quantity = parseFloat(quantityStr);
   if (isNaN(quantity)) {
@@ -93,7 +83,7 @@ function parseTransactionFormat(text: string): ParseResult {
 
   return {
     success: true,
-    data: { action: actionRaw, datetime, quantity }
+    data: { action: actionRaw, datetimeString: trimmed, quantity }
   };
 }
 
@@ -160,7 +150,7 @@ export async function POST(request: NextRequest) {
 
       // Parse transaction format if provided
       let parsedAction: 'IN' | 'OUT' | 'MOVE' = 'IN'; // Default
-      let parsedDateTime: Date | null = null;
+      let parsedDateTimeString: string | null = null;
       let finalQuantity: number = quantity;
 
       if (transactionFormat) {
@@ -168,7 +158,7 @@ export async function POST(request: NextRequest) {
 
         if (parseResult.success && parseResult.data) {
           parsedAction = parseResult.data.action;
-          parsedDateTime = parseResult.data.datetime;
+          parsedDateTimeString = parseResult.data.datetimeString;
           finalQuantity = parseResult.data.quantity; // Use quantity from transaction format
         } else {
           // Warning: Cannot parse, use default values
@@ -196,7 +186,7 @@ export async function POST(request: NextRequest) {
             imageUrl,
             action: parsedAction, // Use parsed action instead of hardcoded 'IN'
             notes,
-            transactionDateTime: parsedDateTime, // NEW: Store parsed datetime
+            transactionDateTime: parsedDateTimeString, // Store original transaction string
           },
         });
 

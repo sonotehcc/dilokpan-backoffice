@@ -94,13 +94,13 @@ export async function GET(request: NextRequest) {
 
       group.transactionCount++;
 
-      // อัพเดทวันที่ล่าสุด
-      const itemDate = item.transactionDateTime ? new Date(item.transactionDateTime) : item.updatedAt;
-      const groupDate = group.lastTransactionDateTime ? new Date(group.lastTransactionDateTime) : group.lastUpdated;
-
-      if (itemDate > groupDate) {
+      // อัพเดทวันที่ล่าสุด (transactionDateTime เป็น String เช่น "in256901112319-100")
+      // เปรียบเทียบ String โดยตรง หรือใช้ updatedAt
+      if (item.transactionDateTime && (!group.lastTransactionDateTime || item.transactionDateTime > group.lastTransactionDateTime)) {
         group.lastUpdated = item.updatedAt;
         group.lastTransactionDateTime = item.transactionDateTime;
+      } else if (!item.transactionDateTime && item.updatedAt > group.lastUpdated) {
+        group.lastUpdated = item.updatedAt;
       }
     }
 

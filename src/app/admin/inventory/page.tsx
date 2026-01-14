@@ -50,6 +50,14 @@ export default function InventoryPage() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState({
+    current: 0,
+    total: 0,
+    imported: 0,
+    errors: 0,
+    percentage: 0,
+  });
+  const [abortController, setAbortController] = useState<AbortController | null>(null);
   const [formData, setFormData] = useState({
     barcode: "",
     name: "",
@@ -204,12 +212,22 @@ export default function InventoryPage() {
 
   const handleImportClick = () => {
     setImportFile(null);
+    setImportProgress({ current: 0, total: 0, imported: 0, errors: 0, percentage: 0 });
     setShowImportModal(true);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setImportFile(e.target.files[0]);
+    }
+  };
+
+  const handleCancelImport = () => {
+    if (abortController) {
+      abortController.abort();
+      setAbortController(null);
+      setImporting(false);
+      toast('ยกเลิกการนำเข้าแล้ว', { icon: 'ℹ️' });
     }
   };
 
@@ -221,35 +239,85 @@ export default function InventoryPage() {
       return;
     }
 
+    // สร้าง AbortController สำหรับการยกเลิก
+    const controller = new AbortController();
+    setAbortController(controller);
+
     try {
       setImporting(true);
+      setImportProgress({ current: 0, total: 0, imported: 0, errors: 0, percentage: 0 });
+
       const token = getAuthToken();
       const formData = new FormData();
       formData.append('file', importFile);
 
-      const response = await fetch('/api/inventory/import', {
+      const response = await fetch('/api/inventory/import-stream', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
         },
         body: formData,
+        signal: controller.signal,
       });
 
-      if (response.ok) {
-        const result = await response.json();
-        toast.success(`นำเข้าสำเร็จ ${result.imported || 0} รายการ`);
-        setShowImportModal(false);
-        setImportFile(null);
-        fetchItems();
-      } else {
-        const result = await response.json();
-        toast.error(result.error || 'เกิดข้อผิดพลาดในการนำเข้า');
+      if (!response.ok) {
+        throw new Error('เกิดข้อผิดพลาดในการนำเข้า');
       }
-    } catch (error) {
-      console.error('Error importing:', error);
-      toast.error('เกิดข้อผิดพลาดในการนำเข้าไฟล์');
+
+      // อ่าน SSE stream
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('ไม่สามารถอ่าน response ได้');
+      }
+
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = JSON.parse(line.slice(6));
+
+            if (data.type === 'progress') {
+              setImportProgress({
+                current: data.current,
+                total: data.total,
+                imported: data.imported,
+                errors: data.errors,
+                percentage: data.percentage,
+              });
+            } else if (data.type === 'complete') {
+              toast.success(data.message);
+              setShowImportModal(false);
+              setImportFile(null);
+              setImportProgress({ current: 0, total: 0, imported: 0, errors: 0, percentage: 0 });
+              fetchItems();
+            } else if (data.type === 'error') {
+              toast.error(data.error);
+            }
+          }
+        }
+      }
+
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.log('Import cancelled by user');
+      } else {
+        console.error('Error importing:', error);
+        toast.error('เกิดข้อผิดพลาดในการนำเข้าไฟล์');
+      }
     } finally {
       setImporting(false);
+      setAbortController(null);
     }
   };
 
@@ -277,7 +345,6 @@ export default function InventoryPage() {
 
   const headers = [
     { key: 'barcode', label: 'บาร์โค้ด' },
-    { key: 'transactionDateTimeDisplay', label: 'Transaction DateTime' },
     { key: 'quantityDisplay', label: 'จำนวน' },
     { key: 'unitDisplay', label: 'หน่วย' },
     { key: 'name', label: 'ชื่อสินค้า' },
@@ -308,11 +375,13 @@ export default function InventoryPage() {
   return (
     <ProtectedRoute permission="manage_products">
       <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold">จัดการสินค้าในคลัง (Log-based)</h1>
-          <div className="flex gap-2">
-            <Button onClick={handleAdd}>รับสินค้าเข้า</Button>
-            <Button variant="success" onClick={handleImportClick}>Import</Button>
+        <div className="mb-6">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+            <h1 className="text-2xl sm:text-3xl font-bold">จัดการสินค้าในคลัง</h1>
+            <div className="flex gap-2">
+              <Button onClick={handleAdd} className="flex-1 sm:flex-none">รับสินค้าเข้า</Button>
+              <Button variant="success" onClick={handleImportClick} className="flex-1 sm:flex-none">Import</Button>
+            </div>
           </div>
         </div>
 
@@ -545,7 +614,7 @@ export default function InventoryPage() {
                   </p>
                 </div>
 
-                {importFile && (
+                {importFile && !importing && (
                   <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
                     <p className="text-sm text-green-700">
                       ไฟล์ที่เลือก: <strong>{importFile.name}</strong>
@@ -553,21 +622,80 @@ export default function InventoryPage() {
                   </div>
                 )}
 
+                {importing && (
+                  <div className="mb-4 space-y-3">
+                    {/* Progress Bar */}
+                    <div className="relative pt-1">
+                      <div className="flex mb-2 items-center justify-between">
+                        <div>
+                          <span className="text-xs font-semibold inline-block text-blue-600">
+                            กำลังนำเข้า...
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-xs font-semibold inline-block text-blue-600">
+                            {importProgress.percentage}%
+                          </span>
+                        </div>
+                      </div>
+                      <div className="overflow-hidden h-3 mb-4 text-xs flex rounded bg-blue-200">
+                        <div
+                          style={{ width: `${importProgress.percentage}%` }}
+                          className="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-blue-500 transition-all duration-300"
+                        ></div>
+                      </div>
+                    </div>
+
+                    {/* Stats */}
+                    <div className="grid grid-cols-3 gap-2 text-sm">
+                      <div className="bg-gray-50 p-2 rounded text-center">
+                        <div className="font-semibold text-gray-700">{importProgress.current.toLocaleString()}</div>
+                        <div className="text-xs text-gray-500">ดำเนินการแล้ว</div>
+                      </div>
+                      <div className="bg-green-50 p-2 rounded text-center">
+                        <div className="font-semibold text-green-700">{importProgress.imported.toLocaleString()}</div>
+                        <div className="text-xs text-green-600">สำเร็จ</div>
+                      </div>
+                      <div className="bg-red-50 p-2 rounded text-center">
+                        <div className="font-semibold text-red-700">{importProgress.errors.toLocaleString()}</div>
+                        <div className="text-xs text-red-600">ข้อผิดพลาด</div>
+                      </div>
+                    </div>
+
+                    {importProgress.total > 0 && (
+                      <div className="text-center text-xs text-gray-600">
+                        ทั้งหมด {importProgress.total.toLocaleString()} รายการ
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex gap-2">
-                  <Button type="submit" disabled={importing}>
-                    {importing ? 'กำลังนำเข้า...' : 'นำเข้า'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      setShowImportModal(false);
-                      setImportFile(null);
-                    }}
-                    disabled={importing}
-                  >
-                    ยกเลิก
-                  </Button>
+                  {importing ? (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      onClick={handleCancelImport}
+                    >
+                      ยกเลิกการนำเข้า
+                    </Button>
+                  ) : (
+                    <>
+                      <Button type="submit" disabled={importing}>
+                        นำเข้า
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setShowImportModal(false);
+                          setImportFile(null);
+                        }}
+                      >
+                        ปิด
+                      </Button>
+                    </>
+                  )}
                 </div>
               </form>
             </div>

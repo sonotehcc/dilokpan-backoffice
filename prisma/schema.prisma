@@ -301,7 +301,7 @@ model Inventory {
   fromLocation     String?  // ย้ายจากตำแหน่ง (สำหรับ MOVE)
   toLocation       String?  // ย้ายไปตำแหน่ง (สำหรับ MOVE)
   notes            String?  // หมายเหตุ
-  transactionDateTime DateTime?  // วันเวลาจาก transaction format (ถ้ามี)
+  transactionDateTime String?    // วันเวลาจาก transaction format (ถ้ามี) เช่น in256901112319-100
   adminId          Int?     // Foreign key ไปยัง Admin (ผู้ทำรายการ)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
