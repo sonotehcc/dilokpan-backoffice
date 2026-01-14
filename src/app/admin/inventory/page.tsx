@@ -21,6 +21,7 @@ interface InventoryItem {
   fromLocation: string | null;
   toLocation: string | null;
   notes: string | null;
+  transactionDateTime: string | null; // NEW
   createdAt: string;
   updatedAt: string;
 }
@@ -236,11 +237,12 @@ export default function InventoryPage() {
   };
 
   const handleDownloadTemplate = () => {
-    // สร้างข้อมูลตัวอย่าง
+    // สร้างข้อมูลตัวอย่าง - Column order: barcode, transaction, quantity, unit, name, shelfLocation, notes, imageUrl
     const template = [
-      ['barcode', 'name', 'quantity', 'unit', 'shelfLocation', 'imageUrl', 'notes'],
-      ['8851234567890', 'สินค้าตัวอย่าง 1', '100', 'ชิ้น', 'A1', 'https://example.com/image1.jpg', 'หมายเหตุตัวอย่าง'],
-      ['8851234567891', 'สินค้าตัวอย่าง 2', '50', 'กล่อง', 'B2', '', ''],
+      ['barcode', 'transaction', 'quantity', 'unit', 'name', 'shelfLocation', 'notes', 'imageUrl'],
+      ['8851234567890', 'in256901112319-100', '100', 'ชิ้น', 'สินค้าตัวอย่าง 1', 'A1', 'หมายเหตุตัวอย่าง', 'https://example.com/image1.jpg'],
+      ['8851234567891', 'out256901112330-50', '50', 'กล่อง', 'สินค้าตัวอย่าง 2', 'B2', '', ''],
+      ['8851234567892', '', '75', 'แพ็ค', 'สินค้าตัวอย่าง 3', 'C3', '', ''],
     ];
 
     // สร้าง CSV
@@ -266,14 +268,13 @@ export default function InventoryPage() {
   };
 
   const headers = [
-    { key: 'imageDisplay', label: 'รูปภาพ' },
     { key: 'barcode', label: 'บาร์โค้ด' },
-    { key: 'name', label: 'ชื่อสินค้า' },
+    { key: 'transactionDateTimeDisplay', label: 'Transaction' },
     { key: 'quantityDisplay', label: 'จำนวน' },
-    { key: 'shelfLocationDisplay', label: 'ตำแหน่ง' },
-    { key: 'actionDisplay', label: 'การกระทำ' },
-    { key: 'createdAtDisplay', label: 'วันที่' },
+    { key: 'name', label: 'ชื่อสินค้า' },
+    { key: 'shelfLocationDisplay', label: 'ตำแหน่งชั้น' },
     { key: 'notesDisplay', label: 'หมายเหตุ' },
+    { key: 'imageDisplay', label: 'รูปภาพ' },
   ];
 
   // Transform data to add formatted fields
@@ -297,12 +298,16 @@ export default function InventoryPage() {
     ) : (
       <span className="text-gray-400 text-sm">ไม่มีรูป</span>
     ),
+    transactionDateTimeDisplay: item.transactionDateTime || '-',
     quantityDisplay: `${parseFloat(item.quantity.toString()).toLocaleString()} ${item.unit}`,
     shelfLocationDisplay: item.action === 'MOVE'
       ? `${item.fromLocation || '-'} → ${item.toLocation || '-'}`
       : item.shelfLocation || '-',
     actionDisplay: getActionLabel(item.action),
-    createdAtDisplay: new Date(item.createdAt).toLocaleString('th-TH', {
+    createdAtDisplay: (item.transactionDateTime
+      ? new Date(item.transactionDateTime)
+      : new Date(item.createdAt)
+    ).toLocaleString('th-TH', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -555,15 +560,17 @@ export default function InventoryPage() {
                   <p className="text-sm font-semibold mb-2">รูปแบบไฟล์ Excel:</p>
                   <ul className="text-sm text-gray-700 space-y-1">
                     <li>• คอลัมน์ A: บาร์โค้ด (barcode) *</li>
-                    <li>• คอลัมน์ B: ชื่อสินค้า (name) *</li>
+                    <li>• คอลัมน์ B: transaction format - รูปแบบ: {'{action}{YYYYMMDDHHmm}-{quantity}'}</li>
                     <li>• คอลัมน์ C: จำนวน (quantity) *</li>
                     <li>• คอลัมน์ D: หน่วย (unit) *</li>
-                    <li>• คอลัมน์ E: ตำแหน่งชั้นวาง (shelfLocation)</li>
-                    <li>• คอลัมน์ F: ลิ้งรูป (imageUrl)</li>
+                    <li>• คอลัมน์ E: ชื่อสินค้า (name) *</li>
+                    <li>• คอลัมน์ F: ตำแหน่งชั้นวาง (shelfLocation)</li>
                     <li>• คอลัมน์ G: หมายเหตุ (notes)</li>
+                    <li>• คอลัมน์ H: ลิ้งรูป (imageUrl)</li>
                   </ul>
                   <p className="text-xs text-gray-500 mt-2">
-                    * = ฟิลด์ที่จำเป็น
+                    * = ฟิลด์ที่จำเป็น<br/>
+                    ตัวอย่าง transaction: in256901112319-100 (รับเข้า 100 ชิ้น วันที่ 11/01/2569 เวลา 23:19)
                   </p>
                 </div>
 
