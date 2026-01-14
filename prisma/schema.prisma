@@ -23,6 +23,9 @@ model Admin {
   // ความสัมพันธ์กับ JobOrder (Admin สามารถได้รับมอบหมายงานได้หลายงาน)
   assignedJobs JobOrder[] @relation("JobAdminAssignee")
 
+  // ความสัมพันธ์กับ Inventory (Admin สามารถทำรายการคลังได้)
+  inventoryLogs Inventory[] @relation("InventoryAdmin")
+
   @@index([status])
   @@index([createdAt])
   @@map("admins")
@@ -282,4 +285,39 @@ enum Status {
   ACTIVE
   INACTIVE
   DELETED
+}
+
+// ระบบจัดการสินค้าในคลัง (Inventory Management)
+// แต่ละ record คือประวัติการเข้า-ออก-ย้าย (Log-based)
+model Inventory {
+  id               Int      @id @default(autoincrement())
+  barcode          String   // บาร์โค้ด (สามารถซ้ำกันได้)
+  name             String   // ชื่อสินค้า
+  quantity         Decimal  @db.Decimal(10, 2) // จำนวนในรายการนี้
+  unit             String   // หน่วย เช่น ชิ้น, กล่อง, แพ็ค
+  shelfLocation    String?  // ตำแหน่งชั้นวาง
+  imageUrl         String?  // ลิ้งรูป
+  action           InventoryAction @default(IN) // การกระทำ: IN (รับเข้า), OUT (เบิกออก), MOVE (ย้าย)
+  fromLocation     String?  // ย้ายจากตำแหน่ง (สำหรับ MOVE)
+  toLocation       String?  // ย้ายไปตำแหน่ง (สำหรับ MOVE)
+  notes            String?  // หมายเหตุ
+  adminId          Int?     // Foreign key ไปยัง Admin (ผู้ทำรายการ)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // ความสัมพันธ์กับ Admin (ผู้ทำรายการ)
+  admin Admin? @relation("InventoryAdmin", fields: [adminId], references: [id])
+
+  @@index([barcode])
+  @@index([name])
+  @@index([action])
+  @@index([shelfLocation])
+  @@index([createdAt])
+  @@map("inventories")
+}
+
+enum InventoryAction {
+  IN      // รับเข้า
+  OUT     // เบิกออก
+  MOVE    // ย้ายตำแหน่ง
 }

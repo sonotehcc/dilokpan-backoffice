@@ -112,7 +112,7 @@ export async function uploadToSpaces(
 
   const finalFileName = generateUniqueName ? generateUniqueFileName(fileName) : fileName;
   const key = `${folder}/${finalFileName}`;
-  
+
   try {
     console.log('Uploading to DigitalOcean Spaces:', {
       bucket: BUCKET_NAME,
@@ -121,21 +121,31 @@ export async function uploadToSpaces(
       region: process.env.DO_SPACES_REGION
     });
 
-    // Sanitize metadata keys to comply with AWS S3 requirements
+    // Sanitize metadata keys and values to comply with AWS S3 requirements
     const sanitizeMetadataKey = (key: string): string => {
       return key.toLowerCase().replace(/[^a-z0-9-]/g, '-');
     };
 
+    // Sanitize metadata value to ensure it only contains valid ASCII characters
+    const sanitizeMetadataValue = (value: string): string => {
+      // Convert to base64 if it contains non-ASCII characters
+      if (/[^\x00-\x7F]/.test(value)) {
+        return Buffer.from(value, 'utf-8').toString('base64');
+      }
+      // Replace invalid characters with underscores for ASCII strings
+      return value.replace(/[^\x20-\x7E]/g, '_');
+    };
+
     const sanitizedMetadata: Record<string, string> = {};
-    
-    // Add default metadata with proper keys
-    sanitizedMetadata['original-name'] = fileName;
+
+    // Add default metadata with proper keys and sanitized values
+    sanitizedMetadata['original-name'] = sanitizeMetadataValue(fileName);
     sanitizedMetadata['uploaded-at'] = new Date().toISOString();
-    
-    // Add custom metadata with sanitized keys
+
+    // Add custom metadata with sanitized keys and values
     for (const [key, value] of Object.entries(metadata)) {
       const sanitizedKey = sanitizeMetadataKey(key);
-      sanitizedMetadata[sanitizedKey] = String(value);
+      sanitizedMetadata[sanitizedKey] = sanitizeMetadataValue(String(value));
     }
 
     const command = new PutObjectCommand({
@@ -234,23 +244,33 @@ export async function getPresignedUploadUrl(
 
   const finalFileName = generateUniqueName ? generateUniqueFileName(fileName) : fileName;
   const key = `${folder}/${finalFileName}`;
-  
+
   try {
-    // Sanitize metadata keys to comply with AWS S3 requirements
+    // Sanitize metadata keys and values to comply with AWS S3 requirements
     const sanitizeMetadataKey = (key: string): string => {
       return key.toLowerCase().replace(/[^a-z0-9-]/g, '-');
     };
 
+    // Sanitize metadata value to ensure it only contains valid ASCII characters
+    const sanitizeMetadataValue = (value: string): string => {
+      // Convert to base64 if it contains non-ASCII characters
+      if (/[^\x00-\x7F]/.test(value)) {
+        return Buffer.from(value, 'utf-8').toString('base64');
+      }
+      // Replace invalid characters with underscores for ASCII strings
+      return value.replace(/[^\x20-\x7E]/g, '_');
+    };
+
     const sanitizedMetadata: Record<string, string> = {};
-    
-    // Add default metadata with proper keys
-    sanitizedMetadata['original-name'] = fileName;
+
+    // Add default metadata with proper keys and sanitized values
+    sanitizedMetadata['original-name'] = sanitizeMetadataValue(fileName);
     sanitizedMetadata['uploaded-at'] = new Date().toISOString();
-    
-    // Add custom metadata with sanitized keys
+
+    // Add custom metadata with sanitized keys and values
     for (const [key, value] of Object.entries(metadata)) {
       const sanitizedKey = sanitizeMetadataKey(key);
-      sanitizedMetadata[sanitizedKey] = String(value);
+      sanitizedMetadata[sanitizedKey] = sanitizeMetadataValue(String(value));
     }
 
     const command = new PutObjectCommand({

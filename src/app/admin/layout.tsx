@@ -14,6 +14,7 @@ import {
   TagIcon,
   CubeIcon,
   BellIcon,
+  ArchiveBoxIcon,
 } from "@heroicons/react/24/outline";
 import { Role } from "@prisma/client";
 
@@ -122,6 +123,13 @@ export default function AdminLayout({
       permission: "manage_products",
       emoji: "📦",
     },
+    {
+      href: "/admin/inventory",
+      label: "คลังสินค้า",
+      icon: ArchiveBoxIcon,
+      permission: "manage_products",
+      emoji: "🏪",
+    },
   ];
 
   const handleLogout = () => {
@@ -130,7 +138,7 @@ export default function AdminLayout({
   };
 
   const isActivePath = (href: string) => {
-    if (href === "/admin/products" || href === "/admin/departments") {
+    if (href === "/admin/products" || href === "/admin/departments" || href === "/admin/inventory") {
       return pathname.startsWith(href);
     }
     return pathname === href;

@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker exec -i postgres psql -U root -c \"DROP DATABASE dilok;\")",
+      "Bash(docker exec:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx prisma:*)"
+    ]
+  }
+}
