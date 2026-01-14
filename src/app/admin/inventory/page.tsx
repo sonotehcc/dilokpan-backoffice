@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Table from "@/components/Table";
 import Input from "@/components/Input";
 import Button from "@/components/Button";
@@ -26,11 +27,23 @@ interface InventoryItem {
   updatedAt: string;
 }
 
+interface GroupedInventory {
+  barcode: string;
+  name: string;
+  unit: string;
+  shelfLocation: string | null;
+  totalQuantity: number;
+  transactionCount: number;
+  lastUpdated: Date;
+  lastTransactionDateTime: string | null;
+}
+
+
 export default function InventoryPage() {
-  const [items, setItems] = useState<InventoryItem[]>([]);
+  const router = useRouter();
+  const [items, setItems] = useState<GroupedInventory[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [showModal, setShowModal] = useState(false);
@@ -62,12 +75,11 @@ export default function InventoryPage() {
       const token = getAuthToken();
       const queryParams = new URLSearchParams({
         search: searchTerm,
-        status: statusFilter,
         page: currentPage.toString(),
         limit: itemsPerPage.toString(),
       });
 
-      const response = await fetch(`/api/inventory?${queryParams}`, {
+      const response = await fetch(`/api/inventory/summary?${queryParams}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -90,7 +102,12 @@ export default function InventoryPage() {
 
   useEffect(() => {
     fetchItems();
-  }, [currentPage, searchTerm, statusFilter]);
+  }, [currentPage, searchTerm]);
+
+  const handleViewDetails = (item: GroupedInventory) => {
+    const location = item.shelfLocation || '';
+    router.push(`/admin/inventory/${encodeURIComponent(item.barcode)}?location=${encodeURIComponent(location)}`);
+  };
 
   const handleAdd = () => {
     setFormData({
@@ -258,63 +275,32 @@ export default function InventoryPage() {
     document.body.removeChild(link);
   };
 
-  const getActionLabel = (action: string) => {
-    const labels: Record<string, string> = {
-      IN: 'รับเข้า',
-      OUT: 'เบิกออก',
-      MOVE: 'ย้าย',
-    };
-    return labels[action] || action;
-  };
-
   const headers = [
     { key: 'barcode', label: 'บาร์โค้ด' },
-    { key: 'transactionDateTimeDisplay', label: 'Transaction' },
+    { key: 'transactionDateTimeDisplay', label: 'Transaction DateTime' },
     { key: 'quantityDisplay', label: 'จำนวน' },
+    { key: 'unitDisplay', label: 'หน่วย' },
     { key: 'name', label: 'ชื่อสินค้า' },
     { key: 'shelfLocationDisplay', label: 'ตำแหน่งชั้น' },
     { key: 'notesDisplay', label: 'หมายเหตุ' },
-    { key: 'imageDisplay', label: 'รูปภาพ' },
   ];
 
   // Transform data to add formatted fields
   const tableData = items.map(item => ({
     ...item,
-    imageDisplay: item.imageUrl ? (
-      <div className="group relative inline-block">
-        <img
-          src={item.imageUrl}
-          alt={item.name}
-          className="w-16 h-16 object-cover rounded cursor-pointer transition-transform hover:scale-105"
-        />
-        <div className="pointer-events-none absolute left-full top-0 ml-2 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          <img
-            src={item.imageUrl}
-            alt={item.name}
-            className="w-80 h-80 object-contain rounded-lg shadow-2xl border-4 border-white bg-white"
-          />
-        </div>
-      </div>
-    ) : (
-      <span className="text-gray-400 text-sm">ไม่มีรูป</span>
+    barcode: (
+      <button
+        onClick={() => handleViewDetails(item)}
+        className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
+      >
+        {item.barcode}
+      </button>
     ),
-    transactionDateTimeDisplay: item.transactionDateTime || '-',
-    quantityDisplay: `${parseFloat(item.quantity.toString()).toLocaleString()} ${item.unit}`,
-    shelfLocationDisplay: item.action === 'MOVE'
-      ? `${item.fromLocation || '-'} → ${item.toLocation || '-'}`
-      : item.shelfLocation || '-',
-    actionDisplay: getActionLabel(item.action),
-    createdAtDisplay: (item.transactionDateTime
-      ? new Date(item.transactionDateTime)
-      : new Date(item.createdAt)
-    ).toLocaleString('th-TH', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
-    notesDisplay: item.notes || '-',
+    transactionDateTimeDisplay: item.lastTransactionDateTime || '-',
+    quantityDisplay: item.totalQuantity.toLocaleString(),
+    unitDisplay: item.unit,
+    shelfLocationDisplay: item.shelfLocation || '-',
+    notesDisplay: '-', // หมายเหตุจะแสดงในหน้า detail
   }));
 
   const totalPages = Math.ceil(totalItems / itemsPerPage);
@@ -330,31 +316,16 @@ export default function InventoryPage() {
           </div>
         </div>
 
-        <div className="mb-6 flex gap-4 flex-wrap">
-          <div className="flex-1 min-w-[200px]">
-            <Input
-              type="text"
-              placeholder="ค้นหาบาร์โค้ดหรือชื่อสินค้า..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-            />
-          </div>
-          <select
-            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            value={statusFilter}
+        <div className="mb-6">
+          <Input
+            type="text"
+            placeholder="ค้นหาบาร์โค้ดหรือชื่อสินค้า..."
+            value={searchTerm}
             onChange={(e) => {
-              setStatusFilter(e.target.value);
+              setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-          >
-            <option value="">ทุกการกระทำ</option>
-            <option value="IN">รับเข้า</option>
-            <option value="OUT">เบิกออก</option>
-            <option value="MOVE">ย้าย</option>
-          </select>
+          />
         </div>
 
         {loading ? (
@@ -602,6 +573,7 @@ export default function InventoryPage() {
             </div>
           </div>
         )}
+
       </div>
     </ProtectedRoute>
   );
