@@ -383,8 +383,6 @@ export default function InventoryPage() {
     notesDisplay: '-', // หมายเหตุจะแสดงในหน้า detail
   }));
 
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-
   return (
     <ProtectedRoute permission="manage_products">
       <div className="container mx-auto px-4 py-8">
@@ -417,31 +415,14 @@ export default function InventoryPage() {
             ไม่พบข้อมูลสินค้า
           </div>
         ) : (
-          <>
-            <Table headers={headers} data={tableData} />
-
-            {totalPages > 1 && (
-              <div className="mt-6 flex justify-center gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                  disabled={currentPage === 1}
-                >
-                  ก่อนหน้า
-                </Button>
-                <span className="px-4 py-2">
-                  หน้า {currentPage} จาก {totalPages}
-                </span>
-                <Button
-                  variant="secondary"
-                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                  disabled={currentPage === totalPages}
-                >
-                  ถัดไป
-                </Button>
-              </div>
-            )}
-          </>
+          <Table
+            headers={headers}
+            data={tableData}
+            itemsPerPage={itemsPerPage}
+            totalItems={totalItems}
+            currentPage={currentPage}
+            onPageChange={setCurrentPage}
+          />
         )}
 
         {showModal && (

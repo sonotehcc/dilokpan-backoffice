@@ -69,9 +69,18 @@ function parseTransactionFormat(text: string): ParseResult {
     return { success: false, error: `นาทีไม่ถูกต้อง: ${minute}` };
   }
 
-  const quantity = parseFloat(quantityStr);
+  let quantity = parseFloat(quantityStr);
   if (isNaN(quantity)) {
     return { success: false, error: `จำนวนไม่ถูกต้อง: ${quantityStr}` };
+  }
+
+  // ถ้า action เป็น OUT และ quantity เป็นบวก ให้เปลี่ยนเป็นลบ
+  if (actionRaw === 'OUT' && quantity > 0) {
+    quantity = -quantity;
+  }
+  // ถ้า action เป็น IN และ quantity เป็นลบ ให้เปลี่ยนเป็นบวก
+  if (actionRaw === 'IN' && quantity < 0) {
+    quantity = Math.abs(quantity);
   }
 
   return {
@@ -135,6 +144,18 @@ export async function POST(request: NextRequest) {
         };
 
         try {
+          // ลบข้อมูลเก่าทั้งหมดก่อน import (truncate)
+          await prisma.inventory.deleteMany({});
+          sendProgress({
+            type: 'progress',
+            current: 0,
+            total: totalRows,
+            imported: 0,
+            errors: 0,
+            percentage: 0,
+            message: 'ล้างข้อมูลเก่าเรียบร้อย กำลังเริ่มนำเข้า...'
+          });
+
           for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
             const rowNumber = i + 2;
@@ -146,7 +167,7 @@ export async function POST(request: NextRequest) {
 
             const barcode = row[0]?.toString().trim();
             const transactionFormat = row[1]?.toString().trim() || null;
-            const quantity = parseFloat(row[2]?.toString() || '0');
+            const quantityFromColumn = parseFloat(row[2]?.toString() || '0');
             const unit = row[3]?.toString().trim();
             const name = row[4]?.toString().trim();
             const shelfLocation = row[5]?.toString().trim() || null;
@@ -156,16 +177,19 @@ export async function POST(request: NextRequest) {
             // Parse transaction format
             let parsedAction: 'IN' | 'OUT' | 'MOVE' = 'IN';
             let parsedDateTimeString: string | null = null;
-            let finalQuantity: number = quantity;
+            let finalQuantity: number = quantityFromColumn;
 
+            // ถ้ามี transaction format ให้ใช้ quantity จาก transaction แทน
             if (transactionFormat) {
               const parseResult = parseTransactionFormat(transactionFormat);
               if (parseResult.success && parseResult.data) {
                 parsedAction = parseResult.data.action;
                 parsedDateTimeString = parseResult.data.datetimeString;
-                finalQuantity = parseResult.data.quantity;
+                finalQuantity = parseResult.data.quantity; // ใช้ quantity จาก transaction
               } else {
                 console.warn(`Row ${rowNumber}: ${parseResult.error}`);
+                // ถ้า parse ไม่สำเร็จ ให้ใช้ quantity จากคอลัมน์ 3
+                finalQuantity = quantityFromColumn;
               }
             }
 

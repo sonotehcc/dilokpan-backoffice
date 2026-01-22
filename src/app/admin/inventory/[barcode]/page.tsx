@@ -228,7 +228,7 @@ export default function InventoryDetailPage() {
                     </td>
                     <td className="px-3 py-3 text-sm font-medium">
                       <span className={parseFloat(tx.quantity.toString()) < 0 ? 'text-red-600' : 'text-green-600'}>
-                        {parseFloat(tx.quantity.toString()).toLocaleString()}
+                        {parseFloat(tx.quantity.toString()) < 0 ? '' : '+'}{parseFloat(tx.quantity.toString()).toLocaleString()}
                       </span>
                     </td>
                     <td className="px-3 py-3 text-sm text-gray-900">
@@ -282,7 +282,7 @@ export default function InventoryDetailPage() {
                   </div>
                   <div className="text-right ml-2">
                     <span className={`text-2xl font-bold ${parseFloat(tx.quantity.toString()) < 0 ? 'text-red-600' : 'text-green-600'}`}>
-                      {parseFloat(tx.quantity.toString()).toLocaleString()}
+                      {parseFloat(tx.quantity.toString()) < 0 ? '' : '+'}{parseFloat(tx.quantity.toString()).toLocaleString()}
                     </span>
                     <p className="text-xs text-gray-600">{tx.unit}</p>
                   </div>
