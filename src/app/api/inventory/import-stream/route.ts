@@ -14,6 +14,7 @@ interface JWTPayload {
 interface ParsedTransaction {
   action: 'IN' | 'OUT' | 'MOVE';
   datetimeString: string;
+  transactionId: string; // transaction ID without quantity (e.g., in256901021757)
   quantity: number;
 }
 
@@ -83,9 +84,12 @@ function parseTransactionFormat(text: string): ParseResult {
     quantity = Math.abs(quantity);
   }
 
+  // สร้าง transaction ID โดยตัด -{quantity} ออก
+  const transactionId = `${actionRaw.toLowerCase()}${datetimeStr}`;
+
   return {
     success: true,
-    data: { action: actionRaw, datetimeString: trimmed, quantity }
+    data: { action: actionRaw, datetimeString: trimmed, transactionId, quantity }
   };
 }
 
@@ -176,7 +180,7 @@ export async function POST(request: NextRequest) {
 
             // Parse transaction format
             let parsedAction: 'IN' | 'OUT' | 'MOVE' = 'IN';
-            let parsedDateTimeString: string | null = null;
+            let parsedTransactionId: string | null = null;
             let finalQuantity: number = quantityFromColumn;
 
             // ถ้ามี transaction format ให้ใช้ quantity จาก transaction แทน
@@ -184,7 +188,7 @@ export async function POST(request: NextRequest) {
               const parseResult = parseTransactionFormat(transactionFormat);
               if (parseResult.success && parseResult.data) {
                 parsedAction = parseResult.data.action;
-                parsedDateTimeString = parseResult.data.datetimeString;
+                parsedTransactionId = parseResult.data.transactionId; // เก็บเฉพาะ transaction ID (ไม่มี quantity)
                 finalQuantity = parseResult.data.quantity; // ใช้ quantity จาก transaction
               } else {
                 console.warn(`Row ${rowNumber}: ${parseResult.error}`);
@@ -217,7 +221,7 @@ export async function POST(request: NextRequest) {
               imageUrl,
               action: parsedAction,
               notes,
-              transactionDateTime: parsedDateTimeString,
+              transactionDateTime: parsedTransactionId,
             });
 
             // เมื่อ batch เต็มหรือเป็น row สุดท้าย ให้ insert
