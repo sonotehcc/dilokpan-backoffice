@@ -598,24 +598,6 @@ export default function InventoryPage() {
                   </p>
                 </div>
 
-                <div className="mb-4 p-4 bg-blue-50 rounded-lg">
-                  <p className="text-sm font-semibold mb-2">รูปแบบไฟล์ Excel:</p>
-                  <ul className="text-sm text-gray-700 space-y-1">
-                    <li>• คอลัมน์ A: บาร์โค้ด (barcode) *</li>
-                    <li>• คอลัมน์ B: transaction - รูปแบบ: {'{action}{YYYYMMDDHHmm}-{ลำดับที่}'}</li>
-                    <li>• คอลัมน์ C: จำนวน (quantity) * - ใช้เลขบวกสำหรับรับเข้า, เลขลบสำหรับเบิกออก</li>
-                    <li>• คอลัมน์ D: หน่วย (unit) *</li>
-                    <li>• คอลัมน์ E: ชื่อสินค้า (name) *</li>
-                    <li>• คอลัมน์ F: ตำแหน่งชั้นวาง (shelfLocation)</li>
-                    <li>• คอลัมน์ G: หมายเหตุ (notes)</li>
-                    <li>• คอลัมน์ H: ลิ้งรูป (imageUrl)</li>
-                  </ul>
-                  <p className="text-xs text-gray-500 mt-2">
-                    * = ฟิลด์ที่จำเป็น<br/>
-                    ตัวอย่าง transaction: in256901112319-001 (รับเข้า วันที่ 11/01/2569 เวลา 23:19 ลำดับที่ 001)<br/>
-                    หมายเหตุ: จำนวนสินค้าจริงใช้จากคอลัมน์ C, transaction เป็นเพียงรหัสอ้างอิง
-                  </p>
-                </div>
 
                 {importFile && !importing && (
                   <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
