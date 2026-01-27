@@ -238,9 +238,7 @@ export default function InventoryDetailPage() {
                       {tx.name}
                     </td>
                     <td className="px-3 py-3 text-sm text-gray-900 break-words">
-                      {tx.action === 'MOVE'
-                        ? `${tx.fromLocation || '-'} → ${tx.toLocation || '-'}`
-                        : tx.shelfLocation || '-'}
+                      {tx.shelfLocation || '-'}
                     </td>
                     <td className="px-3 py-3 text-sm text-gray-500 break-words">
                       {tx.notes || '-'}
@@ -299,9 +297,7 @@ export default function InventoryDetailPage() {
                 <div className="mb-2">
                   <span className="text-xs text-gray-500">ตำแหน่ง: </span>
                   <span className="text-sm text-gray-900">
-                    {tx.action === 'MOVE'
-                      ? `${tx.fromLocation || '-'} → ${tx.toLocation || '-'}`
-                      : tx.shelfLocation || '-'}
+                    {tx.shelfLocation || '-'}
                   </span>
                 </div>
 

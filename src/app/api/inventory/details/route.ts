@@ -45,11 +45,11 @@ export async function GET(request: NextRequest) {
     // Build where clause
     const where: any = { barcode };
 
-    if (shelfLocation === "null" || shelfLocation === "") {
-      where.shelfLocation = null;
-    } else if (shelfLocation) {
+    // Only filter by shelfLocation if it's explicitly provided (not empty/null)
+    if (shelfLocation && shelfLocation !== "" && shelfLocation !== "null") {
       where.shelfLocation = shelfLocation;
     }
+    // If shelfLocation is empty or "null", don't add the filter - show all locations for this barcode
 
     // ดึงข้อมูล transactions ทั้งหมด
     const transactions = await prisma.inventory.findMany({
@@ -71,19 +71,21 @@ export async function GET(request: NextRequest) {
     // คำนวณผลรวม
     let totalIn = 0;
     let totalOut = 0;
+    let currentBalance = 0;
 
     for (const tx of transactions) {
       const qty = parseFloat(tx.quantity.toString());
 
-      // รองรับทั้งกรณีที่ quantity เป็นค่าบวก (ใช้ action) และค่าลบ (จาก Excel)
-      if (tx.action === "IN" || tx.action === "MOVE") {
-        totalIn += Math.abs(qty);
-      } else if (tx.action === "OUT") {
+      // คำนวณยอดรวมตามเครื่องหมายของ quantity
+      if (qty > 0) {
+        totalIn += qty;
+      } else if (qty < 0) {
         totalOut += Math.abs(qty);
       }
-    }
 
-    const currentBalance = totalIn - totalOut;
+      // คงเหลือ = ผลรวมของทุก quantity (บวกลบตามที่มีอยู่)
+      currentBalance += qty;
+    }
 
     return NextResponse.json({
       success: true,

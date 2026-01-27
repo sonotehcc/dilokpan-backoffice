@@ -57,6 +57,7 @@ export default function InventoryPage() {
     errors: 0,
     percentage: 0,
   });
+  const [importErrors, setImportErrors] = useState<string[]>([]);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
   const [formData, setFormData] = useState({
     barcode: "",
@@ -219,6 +220,7 @@ export default function InventoryPage() {
   const handleImportClick = () => {
     setImportFile(null);
     setImportProgress({ current: 0, total: 0, imported: 0, errors: 0, percentage: 0 });
+    setImportErrors([]);
     setShowImportModal(true);
   };
 
@@ -252,6 +254,7 @@ export default function InventoryPage() {
     try {
       setImporting(true);
       setImportProgress({ current: 0, total: 0, imported: 0, errors: 0, percentage: 0 });
+      setImportErrors([]);
 
       const token = getAuthToken();
       const formData = new FormData();
@@ -302,10 +305,15 @@ export default function InventoryPage() {
                 percentage: data.percentage,
               });
             } else if (data.type === 'complete') {
-              toast.success(data.message);
-              setShowImportModal(false);
-              setImportFile(null);
-              setImportProgress({ current: 0, total: 0, imported: 0, errors: 0, percentage: 0 });
+              if (data.errors && data.errors.length > 0) {
+                setImportErrors(data.errors);
+                toast.success(data.message + ' (มีข้อผิดพลาดบางรายการ)');
+              } else {
+                toast.success(data.message);
+                setShowImportModal(false);
+                setImportFile(null);
+                setImportProgress({ current: 0, total: 0, imported: 0, errors: 0, percentage: 0 });
+              }
               fetchItems();
             } else if (data.type === 'error') {
               toast.error(data.error);
@@ -331,9 +339,9 @@ export default function InventoryPage() {
     // สร้างข้อมูลตัวอย่าง - Column order: barcode, transaction, quantity, unit, name, shelfLocation, notes, imageUrl
     const template = [
       ['barcode', 'transaction', 'quantity', 'unit', 'name', 'shelfLocation', 'notes', 'imageUrl'],
-      ['8851234567890', 'in256901112319-100', '100', 'ชิ้น', 'สินค้าตัวอย่าง 1', 'A1', 'หมายเหตุตัวอย่าง', 'https://example.com/image1.jpg'],
-      ['8851234567891', 'out256901112330-50', '50', 'กล่อง', 'สินค้าตัวอย่าง 2', 'B2', '', ''],
-      ['8851234567892', '', '75', 'แพ็ค', 'สินค้าตัวอย่าง 3', 'C3', '', ''],
+      ['8851234567890', 'in256901112319-001', '100', 'ชิ้น', 'สินค้าตัวอย่าง 1', 'A1', 'รับเข้า', 'https://example.com/image1.jpg'],
+      ['8851234567891', 'out256901112330-002', '-50', 'กล่อง', 'สินค้าตัวอย่าง 2', 'B2', 'เบิกออก', ''],
+      ['8851234567892', '', '75', 'แพ็ค', 'สินค้าตัวอย่าง 3', 'C3', 'ไม่มี transaction', ''],
     ];
 
     // สร้าง CSV
@@ -594,8 +602,8 @@ export default function InventoryPage() {
                   <p className="text-sm font-semibold mb-2">รูปแบบไฟล์ Excel:</p>
                   <ul className="text-sm text-gray-700 space-y-1">
                     <li>• คอลัมน์ A: บาร์โค้ด (barcode) *</li>
-                    <li>• คอลัมน์ B: transaction format - รูปแบบ: {'{action}{YYYYMMDDHHmm}-{quantity}'}</li>
-                    <li>• คอลัมน์ C: จำนวน (quantity) *</li>
+                    <li>• คอลัมน์ B: transaction - รูปแบบ: {'{action}{YYYYMMDDHHmm}-{ลำดับที่}'}</li>
+                    <li>• คอลัมน์ C: จำนวน (quantity) * - ใช้เลขบวกสำหรับรับเข้า, เลขลบสำหรับเบิกออก</li>
                     <li>• คอลัมน์ D: หน่วย (unit) *</li>
                     <li>• คอลัมน์ E: ชื่อสินค้า (name) *</li>
                     <li>• คอลัมน์ F: ตำแหน่งชั้นวาง (shelfLocation)</li>
@@ -604,7 +612,8 @@ export default function InventoryPage() {
                   </ul>
                   <p className="text-xs text-gray-500 mt-2">
                     * = ฟิลด์ที่จำเป็น<br/>
-                    ตัวอย่าง transaction: in256901112319-100 (รับเข้า 100 ชิ้น วันที่ 11/01/2569 เวลา 23:19)
+                    ตัวอย่าง transaction: in256901112319-001 (รับเข้า วันที่ 11/01/2569 เวลา 23:19 ลำดับที่ 001)<br/>
+                    หมายเหตุ: จำนวนสินค้าจริงใช้จากคอลัมน์ C, transaction เป็นเพียงรหัสอ้างอิง
                   </p>
                 </div>
 
@@ -664,6 +673,35 @@ export default function InventoryPage() {
                   </div>
                 )}
 
+                {/* Error List */}
+                {importErrors.length > 0 && (
+                  <div className="mb-4 max-h-60 overflow-y-auto">
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <h3 className="text-sm font-semibold text-red-800">
+                          รายการที่มีข้อผิดพลาด ({importErrors.length} รายการ)
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const errorText = importErrors.join('\n');
+                            navigator.clipboard.writeText(errorText);
+                            toast.success('คัดลอกรายการข้อผิดพลาดแล้ว');
+                          }}
+                          className="text-xs text-red-600 hover:text-red-800 underline"
+                        >
+                          คัดลอกทั้งหมด
+                        </button>
+                      </div>
+                      <ul className="text-xs text-red-700 space-y-1">
+                        {importErrors.map((error, index) => (
+                          <li key={index} className="font-mono">• {error}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex gap-2">
                   {importing ? (
                     <Button
@@ -684,6 +722,7 @@ export default function InventoryPage() {
                         onClick={() => {
                           setShowImportModal(false);
                           setImportFile(null);
+                          setImportErrors([]);
                         }}
                       >
                         ปิด

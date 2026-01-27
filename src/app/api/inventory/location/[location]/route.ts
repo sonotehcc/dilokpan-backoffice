@@ -55,6 +55,8 @@ export async function GET(
       transactionCount: number;
       lastUpdated: Date;
       lastTransactionDateTime: string | null;
+      imageUrl: string | null;
+      lastImageId: number;
     }>();
 
     for (const item of allItems) {
@@ -69,6 +71,8 @@ export async function GET(
           transactionCount: 0,
           lastUpdated: item.updatedAt,
           lastTransactionDateTime: item.transactionDateTime,
+          imageUrl: item.imageUrl,
+          lastImageId: item.imageUrl ? item.id : 0,
         });
       }
 
@@ -90,6 +94,12 @@ export async function GET(
       } else if (!item.transactionDateTime && item.updatedAt > group.lastUpdated) {
         group.lastUpdated = item.updatedAt;
       }
+
+      // อัพเดท imageUrl จาก transaction ล่าสุดที่มีรูป
+      if (item.imageUrl && item.id > group.lastImageId) {
+        group.imageUrl = item.imageUrl;
+        group.lastImageId = item.id;
+      }
     }
 
     // แปลงเป็น array และเรียงลำดับ
@@ -98,7 +108,9 @@ export async function GET(
         // เรียงตามชื่อก่อน แล้ว barcode
         if (a.name !== b.name) return a.name.localeCompare(b.name);
         return a.barcode.localeCompare(b.barcode);
-      });
+      })
+      // ลบ lastImageId ออกจาก response (ใช้แค่ internal)
+      .map(({ lastImageId, ...rest }) => rest);
 
     return NextResponse.json({
       success: true,

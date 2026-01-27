@@ -11,87 +11,6 @@ interface JWTPayload {
   email: string;
 }
 
-interface ParsedTransaction {
-  action: 'IN' | 'OUT' | 'MOVE';
-  datetimeString: string;
-  transactionId: string; // transaction ID without quantity (e.g., in256901021757)
-  quantity: number;
-}
-
-interface ParseResult {
-  success: boolean;
-  data?: ParsedTransaction;
-  error?: string;
-}
-
-/**
- * Parse transaction format: {action}{YYYYMMDDHHmm}-{quantity}
- * Returns the original transaction string for storage
- */
-function parseTransactionFormat(text: string): ParseResult {
-  const trimmed = text.trim();
-  const regex = /^(in|out|move)(\d{12})-([-]?\d+(?:\.\d+)?)$/i;
-  const match = trimmed.match(regex);
-
-  if (!match) {
-    return {
-      success: false,
-      error: 'รูปแบบไม่ถูกต้อง ต้องเป็น: {action}{YYYYMMDDHHmm}-{quantity}'
-    };
-  }
-
-  const actionRaw = match[1].toUpperCase() as 'IN' | 'OUT' | 'MOVE';
-  const datetimeStr = match[2];
-  const quantityStr = match[3];
-
-  if (!['IN', 'OUT', 'MOVE'].includes(actionRaw)) {
-    return { success: false, error: `Action ไม่ถูกต้อง: ${actionRaw}` };
-  }
-
-  const yearBE = parseInt(datetimeStr.substring(0, 4));
-  const month = parseInt(datetimeStr.substring(4, 6));
-  const day = parseInt(datetimeStr.substring(6, 8));
-  const hour = parseInt(datetimeStr.substring(8, 10));
-  const minute = parseInt(datetimeStr.substring(10, 12));
-
-  if (yearBE < 2500 || yearBE > 2600) {
-    return { success: false, error: `ปี พ.ศ. ไม่ถูกต้อง: ${yearBE}` };
-  }
-  if (month < 1 || month > 12) {
-    return { success: false, error: `เดือนไม่ถูกต้อง: ${month}` };
-  }
-  if (day < 1 || day > 31) {
-    return { success: false, error: `วันไม่ถูกต้อง: ${day}` };
-  }
-  if (hour < 0 || hour > 23) {
-    return { success: false, error: `ชั่วโมงไม่ถูกต้อง: ${hour}` };
-  }
-  if (minute < 0 || minute > 59) {
-    return { success: false, error: `นาทีไม่ถูกต้อง: ${minute}` };
-  }
-
-  let quantity = parseFloat(quantityStr);
-  if (isNaN(quantity)) {
-    return { success: false, error: `จำนวนไม่ถูกต้อง: ${quantityStr}` };
-  }
-
-  // ถ้า action เป็น OUT และ quantity เป็นบวก ให้เปลี่ยนเป็นลบ
-  if (actionRaw === 'OUT' && quantity > 0) {
-    quantity = -quantity;
-  }
-  // ถ้า action เป็น IN และ quantity เป็นลบ ให้เปลี่ยนเป็นบวก
-  if (actionRaw === 'IN' && quantity < 0) {
-    quantity = Math.abs(quantity);
-  }
-
-  // สร้าง transaction ID โดยตัด -{quantity} ออก
-  const transactionId = `${actionRaw.toLowerCase()}${datetimeStr}`;
-
-  return {
-    success: true,
-    data: { action: actionRaw, datetimeString: trimmed, transactionId, quantity }
-  };
-}
 
 export async function POST(request: NextRequest) {
   // ตรวจสอบ authentication
@@ -169,37 +88,72 @@ export async function POST(request: NextRequest) {
               continue;
             }
 
-            const barcode = row[0]?.toString().trim();
-            const transactionFormat = row[1]?.toString().trim() || null;
-            const quantityFromColumn = parseFloat(row[2]?.toString() || '0');
-            const unit = row[3]?.toString().trim();
-            const name = row[4]?.toString().trim();
-            const shelfLocation = row[5]?.toString().trim() || null;
-            const notes = row[6]?.toString().trim() || null;
-            const imageUrl = row[7]?.toString().trim() || null;
+            // กรองเอาแค่ค่าที่ไม่ว่างออกมา (ข้าม empty items)
+            const nonEmptyValues = row.filter((cell: any) => {
+              return cell !== null && cell !== undefined && cell !== '';
+            });
 
-            // Parse transaction format
-            let parsedAction: 'IN' | 'OUT' | 'MOVE' = 'IN';
-            let parsedTransactionId: string | null = null;
-            let finalQuantity: number = quantityFromColumn;
+            // ถ้ามีข้อมูลน้อยกว่า 5 คอลัมน์ที่จำเป็น (barcode, transaction, quantity, unit, name) ให้ใช้วิธีเดิม
+            let barcode, transaction, quantity, unit, name, shelfLocation, notes, imageUrl;
 
-            // ถ้ามี transaction format ให้ใช้ quantity จาก transaction แทน
-            if (transactionFormat) {
-              const parseResult = parseTransactionFormat(transactionFormat);
-              if (parseResult.success && parseResult.data) {
-                parsedAction = parseResult.data.action;
-                parsedTransactionId = parseResult.data.transactionId; // เก็บเฉพาะ transaction ID (ไม่มี quantity)
-                finalQuantity = parseResult.data.quantity; // ใช้ quantity จาก transaction
-              } else {
-                console.warn(`Row ${rowNumber}: ${parseResult.error}`);
-                // ถ้า parse ไม่สำเร็จ ให้ใช้ quantity จากคอลัมน์ 3
-                finalQuantity = quantityFromColumn;
+            if (nonEmptyValues.length >= 5) {
+              // ใช้ข้อมูลที่กรองแล้ว
+              barcode = nonEmptyValues[0]?.toString().trim() || '';
+              transaction = nonEmptyValues[1]?.toString().trim() || null;
+              quantity = parseFloat(nonEmptyValues[2]?.toString() || '0');
+              unit = nonEmptyValues[3]?.toString().trim() || '';
+              name = nonEmptyValues[4]?.toString().trim() || '';
+              shelfLocation = nonEmptyValues[5]?.toString().trim() || null;
+              notes = nonEmptyValues[6]?.toString().trim() || null;
+              imageUrl = nonEmptyValues[7]?.toString().trim() || null;
+
+              // Debug: ถ้ายังขาด name หรือ unit ให้ log ออกมา
+              if (!name || !unit) {
+                console.log(`Row ${rowNumber} after filter:`, {
+                  nonEmptyLength: nonEmptyValues.length,
+                  nonEmptyValues: nonEmptyValues.slice(0, 8),
+                  parsed: { barcode, transaction, quantity, unit, name, shelfLocation },
+                });
+              }
+            } else {
+              // ใช้ตำแหน่งแบบเดิม (สำหรับไฟล์ที่มีโครงสร้างถูกต้อง)
+              barcode = row[0]?.toString().trim() || '';
+              transaction = row[1]?.toString().trim() || null;
+              quantity = parseFloat(row[2]?.toString() || '0');
+              unit = row[3]?.toString().trim() || '';
+              name = row[4]?.toString().trim() || '';
+              shelfLocation = row[5]?.toString().trim() || null;
+              notes = row[6]?.toString().trim() || null;
+              imageUrl = row[7]?.toString().trim() || null;
+            }
+
+            // ตรวจสอบว่า notes เป็น URL รูปภาพหรือไม่ ถ้าใช่ให้ย้ายไป imageUrl
+            // และถ้า imageUrl ว่างให้ใช้ notes เป็น imageUrl แทน
+            if (notes && (notes.startsWith('http://') || notes.startsWith('https://')) && !imageUrl) {
+              imageUrl = notes;
+              notes = null;
+            }
+
+            // ถอด action จาก transaction format (in/out/move)
+            let action: 'IN' | 'OUT' | 'MOVE' = 'IN'; // default
+            if (transaction) {
+              const lowerTransaction = transaction.toLowerCase();
+              if (lowerTransaction.startsWith('out')) {
+                action = 'OUT';
+              } else if (lowerTransaction.startsWith('move')) {
+                action = 'MOVE';
+              } else if (lowerTransaction.startsWith('in')) {
+                action = 'IN';
               }
             }
 
             // ตรวจสอบข้อมูลที่จำเป็น
             if (!barcode || !name || !unit) {
-              errors.push(`แถว ${rowNumber}: ข้อมูลไม่ครบถ้วน (ต้องมี barcode, name, unit)`);
+              const missingFields = [];
+              if (!barcode) missingFields.push('barcode');
+              if (!name) missingFields.push('name');
+              if (!unit) missingFields.push('unit');
+              errors.push(`แถว ${rowNumber}: ข้อมูลไม่ครบถ้วน (ไม่มี: ${missingFields.join(', ')})`);
               sendProgress({
                 type: 'progress',
                 current: i + 1,
@@ -211,17 +165,37 @@ export async function POST(request: NextRequest) {
               continue;
             }
 
+            // เตรียมข้อมูลสำหรับบันทึก
+            let fromLoc = null;
+            let toLoc = null;
+
+            // สำหรับ MOVE: แยก fromLocation -> toLocation จาก notes (ถ้ามี)
+            if (action === 'MOVE' && notes) {
+              // รูปแบบ notes อาจเป็น "A1 -> B2" หรือ "A1 → B2"
+              const movePattern = /^(.+?)\s*[-→>]+\s*(.+)$/;
+              const match = notes.match(movePattern);
+
+              if (match) {
+                fromLoc = match[1].trim();
+                toLoc = match[2].trim();
+                // ถ้าแยกได้แล้ว ให้ notes เป็น null (ไม่ซ้ำกับตำแหน่ง)
+                notes = null;
+              }
+            }
+
             // เพิ่มข้อมูลเข้า batch
             batch.push({
               barcode,
               name,
-              quantity: finalQuantity,
+              quantity,
               unit,
-              shelfLocation,
+              shelfLocation, // เก็บค่าจาก column F ตรงๆ สำหรับทุก action (IN/OUT/MOVE)
               imageUrl,
-              action: parsedAction,
-              notes,
-              transactionDateTime: parsedTransactionId,
+              action,
+              fromLocation: fromLoc, // มีแค่ MOVE (ถ้ามี notes แบบ "A -> B")
+              toLocation: toLoc,     // มีแค่ MOVE (ถ้ามี notes แบบ "A -> B")
+              notes: notes,          // ไม่ใส่ transaction ซ้ำ
+              transactionDateTime: transaction,
             });
 
             // เมื่อ batch เต็มหรือเป็น row สุดท้าย ให้ insert
@@ -234,12 +208,15 @@ export async function POST(request: NextRequest) {
                 imported += batch.length;
               } catch (error: any) {
                 // ถ้า batch insert ล้มเหลว ให้ทำทีละรายการ
-                for (const item of batch) {
+                for (let batchIndex = 0; batchIndex < batch.length; batchIndex++) {
+                  const item = batch[batchIndex];
+                  const itemRowNumber = i - batch.length + batchIndex + 2;
                   try {
                     await prisma.inventory.create({ data: item });
                     imported++;
                   } catch (itemError: any) {
-                    errors.push(`แถว ${rowNumber}: ${itemError.message}`);
+                    const errorMsg = itemError.message || 'ไม่ทราบสาเหตุ';
+                    errors.push(`แถว ${itemRowNumber} (${item.barcode}): ${errorMsg}`);
                   }
                 }
               }

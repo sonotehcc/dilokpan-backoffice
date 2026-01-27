@@ -55,7 +55,8 @@ export async function GET(request: NextRequest) {
       ],
     });
 
-    // รวมกลุ่มข้อมูล: barcode + shelfLocation
+    // รวมกลุ่มข้อมูลตาม barcode (ไม่แยกตาม shelfLocation)
+    // จะคำนวณตำแหน่งสุดท้ายจาก transaction ล่าสุดที่มี shelfLocation
     const groupedMap = new Map<string, {
       barcode: string;
       name: string;
@@ -65,42 +66,48 @@ export async function GET(request: NextRequest) {
       transactionCount: number;
       lastUpdated: Date;
       lastTransactionDateTime: string | null;
+      lastTransactionId: number;
+      lastShelfLocationId: number; // เก็บ id ของ transaction ล่าสุดที่มี shelfLocation
     }>();
 
     for (const item of allItems) {
-      const key = `${item.barcode}|||${item.shelfLocation || "NULL"}`;
+      const key = item.barcode; // Group by barcode only
 
       if (!groupedMap.has(key)) {
         groupedMap.set(key, {
           barcode: item.barcode,
           name: item.name,
           unit: item.unit,
-          shelfLocation: item.shelfLocation,
+          shelfLocation: item.shelfLocation, // เริ่มต้นด้วย shelfLocation จาก item แรก
           totalQuantity: 0,
           transactionCount: 0,
           lastUpdated: item.updatedAt,
           lastTransactionDateTime: item.transactionDateTime,
+          lastTransactionId: item.id,
+          lastShelfLocationId: item.shelfLocation ? item.id : 0, // เก็บ id ถ้ามี shelfLocation
         });
       }
 
       const group = groupedMap.get(key)!;
 
-      // คำนวณ quantity ตาม action
-      if (item.action === "IN") {
-        group.totalQuantity += parseFloat(item.quantity.toString());
-      } else if (item.action === "OUT") {
-        group.totalQuantity -= parseFloat(item.quantity.toString());
-      }
+      // คำนวณ quantity - ไม่ใช้ action แต่ใช้เครื่องหมายของจำนวนแทน
+      // เพราะ OUT และ MOVE อาจมีค่าลบหรือบวกได้ตาม Excel
+      const qty = parseFloat(item.quantity.toString());
+      group.totalQuantity += qty;
 
       group.transactionCount++;
 
-      // อัพเดทวันที่ล่าสุด (transactionDateTime เป็น String เช่น "in256901112319-100")
-      // เปรียบเทียบ String โดยตรง หรือใช้ updatedAt
-      if (item.transactionDateTime && (!group.lastTransactionDateTime || item.transactionDateTime > group.lastTransactionDateTime)) {
+      // อัพเดทวันที่จาก transaction ล่าสุด
+      if (item.id > group.lastTransactionId) {
+        group.lastTransactionId = item.id;
         group.lastUpdated = item.updatedAt;
         group.lastTransactionDateTime = item.transactionDateTime;
-      } else if (!item.transactionDateTime && item.updatedAt > group.lastUpdated) {
-        group.lastUpdated = item.updatedAt;
+      }
+
+      // อัพเดท shelfLocation จาก transaction ล่าสุดที่มี shelfLocation
+      if (item.shelfLocation && item.id > group.lastShelfLocationId) {
+        group.shelfLocation = item.shelfLocation;
+        group.lastShelfLocationId = item.id;
       }
     }
 
@@ -113,7 +120,9 @@ export async function GET(request: NextRequest) {
         const locA = a.shelfLocation || "";
         const locB = b.shelfLocation || "";
         return locA.localeCompare(locB);
-      });
+      })
+      // ลบ lastShelfLocationId ออกจาก response (ใช้แค่ internal)
+      .map(({ lastShelfLocationId, ...rest }) => rest);
 
     // Pagination
     const total = groupedArray.length;

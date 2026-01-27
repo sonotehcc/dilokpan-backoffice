@@ -15,6 +15,7 @@ interface LocationInventoryItem {
   transactionCount: number;
   lastUpdated: Date;
   lastTransactionDateTime: string | null;
+  imageUrl: string | null;
 }
 
 export default function LocationInventoryPage() {
@@ -24,6 +25,7 @@ export default function LocationInventoryPage() {
 
   const [items, setItems] = useState<LocationInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   const getAuthToken = () => {
     return localStorage.getItem('admin_token');
@@ -88,7 +90,16 @@ export default function LocationInventoryPage() {
     unitDisplay: item.unit,
     shelfLocationDisplay: location,
     notesDisplay: '-',
-    imageDisplay: '-',
+    imageDisplay: item.imageUrl ? (
+      <img
+        src={item.imageUrl}
+        alt="รูปภาพ"
+        className="w-12 h-12 object-cover rounded cursor-pointer border border-gray-200 hover:opacity-80 transition-opacity"
+        onClick={() => setSelectedImage(item.imageUrl)}
+      />
+    ) : (
+      <span className="text-gray-400">-</span>
+    ),
   }));
 
   return (
@@ -146,6 +157,31 @@ export default function LocationInventoryPage() {
 
             <Table headers={headers} data={tableData} />
           </>
+        )}
+
+        {/* Image Modal */}
+        {selectedImage && (
+          <div
+            className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4"
+            onClick={() => setSelectedImage(null)}
+          >
+            <div className="relative max-w-2xl max-h-[80vh] flex items-center justify-center">
+              <button
+                onClick={() => setSelectedImage(null)}
+                className="absolute -top-10 right-0 text-white bg-black bg-opacity-50 hover:bg-opacity-75 rounded-full p-2 transition-all z-10"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <img
+                src={selectedImage}
+                alt="รูปภาพขนาดใหญ่"
+                className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
+          </div>
         )}
       </div>
     </ProtectedRoute>
