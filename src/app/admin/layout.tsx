@@ -82,6 +82,13 @@ export default function AdminLayout({
       emoji: "🏠",
     },
     {
+      href: "/admin/inventory",
+      label: "คลังสินค้า",
+      icon: ArchiveBoxIcon,
+      permission: "manage_products",
+      emoji: "🏪",
+    },
+    {
       href: "/admin/jobs",
       label: "จัดการงาน",
       icon: UserGroupIcon,
@@ -123,13 +130,6 @@ export default function AdminLayout({
       permission: "manage_products",
       emoji: "📦",
     },
-    {
-      href: "/admin/inventory",
-      label: "คลังสินค้า",
-      icon: ArchiveBoxIcon,
-      permission: "manage_products",
-      emoji: "🏪",
-    },
   ];
 
   const handleLogout = () => {
@@ -168,7 +168,7 @@ export default function AdminLayout({
       <aside
         className={`
         fixed inset-y-0 left-0 z-50 w-80 bg-white/95 backdrop-blur-xl border-r border-white/20
-        shadow-2xl transform transition-all duration-300 ease-out
+        shadow-2xl transform transition-all duration-300 ease-out overflow-y-auto
         lg:translate-x-0 lg:static lg:inset-0
         ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
       `}
@@ -217,7 +217,7 @@ export default function AdminLayout({
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+        <nav className="flex-1 p-4 space-y-2">
           {menuItems.map((item) => {
             if (!hasPermission(item.permission)) {
               return null;
