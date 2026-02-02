@@ -48,7 +48,7 @@ export default function InventoryDetailPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const barcode = params.barcode as string;
-  const shelfLocation = searchParams.get('location');
+  const shelfLocation = searchParams.get('shelfLocation');
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<DetailData | null>(null);

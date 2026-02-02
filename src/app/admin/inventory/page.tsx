@@ -115,7 +115,10 @@ export default function InventoryPage() {
 
   const handleViewDetails = (item: GroupedInventory) => {
     const location = item.shelfLocation || '';
-    router.push(`/admin/inventory/${encodeURIComponent(item.barcode)}?location=${encodeURIComponent(location)}`);
+    const params = new URLSearchParams({
+      shelfLocation: location,
+    });
+    router.push(`/admin/inventory/${encodeURIComponent(item.barcode)}`);
   };
 
   const handleViewLocation = (location: string) => {

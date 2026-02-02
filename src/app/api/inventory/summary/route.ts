@@ -55,8 +55,7 @@ export async function GET(request: NextRequest) {
       ],
     });
 
-    // รวมกลุ่มข้อมูลตาม barcode (ไม่แยกตาม shelfLocation)
-    // จะคำนวณตำแหน่งสุดท้ายจาก transaction ล่าสุดที่มี shelfLocation
+    // รวมกลุ่มข้อมูลตาม barcode + shelfLocation
     const groupedMap = new Map<string, {
       barcode: string;
       name: string;
@@ -67,24 +66,23 @@ export async function GET(request: NextRequest) {
       lastUpdated: Date;
       lastTransactionDateTime: string | null;
       lastTransactionId: number;
-      lastShelfLocationId: number; // เก็บ id ของ transaction ล่าสุดที่มี shelfLocation
     }>();
 
     for (const item of allItems) {
-      const key = item.barcode; // Group by barcode only
+      // Group by barcode + shelfLocation
+      const key = `${item.barcode}|${item.shelfLocation || ''}`;
 
       if (!groupedMap.has(key)) {
         groupedMap.set(key, {
           barcode: item.barcode,
           name: item.name,
           unit: item.unit,
-          shelfLocation: item.shelfLocation, // เริ่มต้นด้วย shelfLocation จาก item แรก
+          shelfLocation: item.shelfLocation,
           totalQuantity: 0,
           transactionCount: 0,
           lastUpdated: item.updatedAt,
           lastTransactionDateTime: item.transactionDateTime,
           lastTransactionId: item.id,
-          lastShelfLocationId: item.shelfLocation ? item.id : 0, // เก็บ id ถ้ามี shelfLocation
         });
       }
 
@@ -103,12 +101,6 @@ export async function GET(request: NextRequest) {
         group.lastUpdated = item.updatedAt;
         group.lastTransactionDateTime = item.transactionDateTime;
       }
-
-      // อัพเดท shelfLocation จาก transaction ล่าสุดที่มี shelfLocation
-      if (item.shelfLocation && item.id > group.lastShelfLocationId) {
-        group.shelfLocation = item.shelfLocation;
-        group.lastShelfLocationId = item.id;
-      }
     }
 
     // แปลงเป็น array และเรียงลำดับ
@@ -120,9 +112,7 @@ export async function GET(request: NextRequest) {
         const locA = a.shelfLocation || "";
         const locB = b.shelfLocation || "";
         return locA.localeCompare(locB);
-      })
-      // ลบ lastShelfLocationId ออกจาก response (ใช้แค่ internal)
-      .map(({ lastShelfLocationId, ...rest }) => rest);
+      });
 
     // Pagination
     const total = groupedArray.length;
