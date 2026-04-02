@@ -22,7 +22,6 @@ const roles = [
   { value: Role.SUPER_ADMIN, label: "Super Admin" },
   { value: Role.ADMIN, label: "Admin" },
   { value: Role.PURCHASING_OFFICER, label: "Purchasing Officer" },
-  { value: Role.JOB_MANAGER, label: "Job Manager" },
 ];
 
 // Helper function สำหรับแปลง enum values เป็น display strings
@@ -30,7 +29,6 @@ const getRoleDisplayMap = () => ({
   [Role.SUPER_ADMIN]: "Super Admin",
   [Role.ADMIN]: "Admin",
   [Role.PURCHASING_OFFICER]: "Purchasing Officer",
-  [Role.JOB_MANAGER]: "Job Manager",
 });
 
 export default function Admins() {
