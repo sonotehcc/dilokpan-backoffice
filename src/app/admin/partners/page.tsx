@@ -127,8 +127,8 @@ export default function AdminPartnersPage() {
                   <td className="px-6 py-4 text-sm text-gray-500">{partner.salesPersonName}</td>
                   <td className="px-6 py-4 text-sm text-gray-500">{partner.phone}</td>
                   <td className="px-6 py-4">
-                    <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${PARTNER_STATUS_COLORS[partner.status]}`}>
-                      {PARTNER_STATUS_LABELS[partner.status]}
+                    <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${PARTNER_STATUS_COLORS[partner.status as PartnerStatus]}`}>
+                      {PARTNER_STATUS_LABELS[partner.status as PartnerStatus]}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-500">{partner._count.productProposals}</td>

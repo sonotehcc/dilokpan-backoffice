@@ -193,8 +193,8 @@ export default function AdminProposalDetailPage({ params }: { params: Promise<{ 
           <div>
             <label className="text-sm text-gray-500">สถานะปัจจุบัน</label>
             <div>
-              <span className={`inline-flex px-3 py-1 text-sm font-medium rounded-full ${PROPOSAL_STATUS_COLORS[proposal.status]}`}>
-                {PROPOSAL_STATUS_LABELS[proposal.status]}
+              <span className={`inline-flex px-3 py-1 text-sm font-medium rounded-full ${PROPOSAL_STATUS_COLORS[proposal.status as ProposalStatus]}`}>
+                {PROPOSAL_STATUS_LABELS[proposal.status as ProposalStatus]}
               </span>
             </div>
           </div>
@@ -250,7 +250,7 @@ export default function AdminProposalDetailPage({ params }: { params: Promise<{ 
       {/* Status History */}
       <div className="bg-white rounded-xl shadow-md p-6">
         <h2 className="text-xl font-bold mb-4">ประวัติการเปลี่ยนสถานะ</h2>
-        <StatusTimeline history={proposal.statusHistory || []} />
+        <StatusTimeline history={proposal.statusHistory || []} currentStatus={proposal.status as ProposalStatus} />
       </div>
     </div>
   );

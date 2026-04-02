@@ -627,7 +627,7 @@ export default function DepartmentEmployees() {
 
   if (loading) {
     return (
-      <ProtectedRoute permission="manage_employees">
+      <ProtectedRoute permission="manage_departments">
         <div className="flex justify-center items-center min-h-screen">
           <div className="text-center">
             <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-blue-500 mx-auto mb-4"></div>
@@ -640,7 +640,7 @@ export default function DepartmentEmployees() {
 
   if (!department) {
     return (
-      <ProtectedRoute permission="manage_employees">
+      <ProtectedRoute permission="manage_departments">
         <div className="flex items-center justify-center min-h-screen">
           <div className="text-center">
             <div className="text-lg font-semibold text-gray-900 mb-2">ไม่พบข้อมูลแผนก</div>
@@ -654,7 +654,7 @@ export default function DepartmentEmployees() {
   }
 
   return (
-    <ProtectedRoute permission="manage_employees">
+    <ProtectedRoute permission="manage_departments">
       <div className="space-y-4 sm:space-y-6 p-4 sm:p-0">
         {/* Camera Modal */}
         {showCamera && (
