@@ -7,6 +7,7 @@ export interface UploadOptions {
   generateUniqueName?: boolean;
   prefix?: string;
   endpoint?: string;
+  tokenKey?: string;
 }
 
 export interface UploadResult {
@@ -24,8 +25,8 @@ export function useFileUpload() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  const getAuthToken = () => {
-    return localStorage.getItem('admin_token');
+  const getAuthToken = (tokenKey = 'admin_token') => {
+    return localStorage.getItem(tokenKey);
   };
 
   // Universal upload function
@@ -38,7 +39,8 @@ export function useFileUpload() {
       makePublic = true,
       generateUniqueName = true,
       prefix,
-      endpoint = '/api/upload'
+      endpoint = '/api/upload',
+      tokenKey = 'admin_token',
     } = options;
 
     const loadingToast = toast.loading('กำลังอัปโหลดไฟล์...', {
@@ -49,7 +51,7 @@ export function useFileUpload() {
       setUploading(true);
       setProgress(0);
 
-      const token = getAuthToken();
+      const token = getAuthToken(tokenKey);
       const formData = new FormData();
 
       if (typeof file === 'string') {

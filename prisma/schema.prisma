@@ -26,6 +26,10 @@ model Admin {
   // ความสัมพันธ์กับ Inventory (Admin สามารถทำรายการคลังได้)
   inventoryLogs Inventory[] @relation("InventoryAdmin")
 
+  // ความสัมพันธ์กับ Partner Product (Admin สามารถพิจารณาสินค้าจากคู่ค้าได้)
+  reviewedProposals PartnerProduct[] @relation("ProductReviewer")
+  statusChanges     ProposalStatusHistory[] @relation("StatusChanger")
+
   @@index([status])
   @@index([createdAt])
   @@map("admins")
@@ -279,6 +283,7 @@ enum JobStatus {
 enum Role {
   SUPER_ADMIN
   ADMIN
+  PURCHASING_OFFICER
 }
 
 enum Status {
@@ -323,3 +328,133 @@ enum InventoryAction {
   OUT     // เบิกออก
   MOVE    // ย้ายตำแหน่ง
 }
+
+// ========================================
+// Partner Management System
+// ========================================
+
+// บริษัทคู่ค้า (Partner Companies)
+model Partner {
+  id                    Int      @id @default(autoincrement())
+  phone                 String   @unique // เบอร์โทร (ใช้เป็น username)
+  password              String   // รหัสผ่าน (hash)
+  companyName           String   // ชื่อบริษัท
+  salesPersonName       String   // ชื่อเซล
+
+  // วิดีโอแนะนำ
+  videoUrl              String?  // URL วิดีโอ (อัพโหลดหรือลิงก์ YouTube)
+  videoThumbnailUrl     String?  // รูปปก/thumbnail วิดีโอ
+
+  // การยอมรับเงื่อนไข
+  termsAcceptedAt       DateTime? // เวลาที่ยอมรับ Terms & Conditions
+  termsVersion          String?   // เวอร์ชันของ Terms ที่ยอมรับ
+  consignmentAcceptedAt DateTime? // เวลาที่ยอมรับสัญญาฝากขาย
+
+  status                PartnerStatus @default(PENDING_REVIEW)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // ความสัมพันธ์
+  productProposals      PartnerProduct[]
+
+  @@index([phone])
+  @@index([status])
+  @@index([createdAt])
+  @@map("partners")
+}
+
+enum PartnerStatus {
+  PENDING_REVIEW  // รอการอนุมัติ
+  ACTIVE          // ใช้งานได้
+  SUSPENDED       // ถูกระงับ
+  DELETED         // ถูกลบ
+}
+
+// สินค้าที่คู่ค้าเสนอ (Partner Product Proposals)
+model PartnerProduct {
+  id                    Int      @id @default(autoincrement())
+  partnerId             Int
+
+  // ข้อมูลสินค้า
+  name                  String   // ชื่อสินค้า
+  barcode               String?  // บาร์โค้ด (optional)
+  unit                  String   // หน่วย (ชิ้น, โหล, กุรุส, แพ็ค, ลัง)
+  price                 Decimal  @db.Decimal(10, 2) // ราคา
+  promotion             String?  // โปรโมชั่น
+  quantityPerBox        Int      // จำนวนต่อลัง/มัด
+  minOrderQuantity      Int      // ขั้นต่ำในการสั่งซื้อ
+
+  // รูปภาพสินค้า (เก็บเป็น JSON array)
+  imageUrls             Json     // ["url1", "url2", "url3"]
+
+  // สถานะการพิจารณา
+  status                ProposalStatus @default(UNDER_REVIEW)
+
+  // ข้อมูลการพิจารณา
+  submittedAt           DateTime @default(now()) // วันที่ส่ง
+  reviewedAt            DateTime? // วันที่พิจารณาล่าสุด
+  reviewedById          Int?      // Admin ที่พิจารณาล่าสุด
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // ความสัมพันธ์
+  partner               Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  reviewedBy            Admin?  @relation("ProductReviewer", fields: [reviewedById], references: [id])
+  statusHistory         ProposalStatusHistory[]
+
+  @@index([partnerId])
+  @@index([status])
+  @@index([barcode])
+  @@index([submittedAt])
+  @@map("partner_products")
+}
+
+enum ProposalStatus {
+  UNDER_REVIEW    // กำลังพิจารณา
+  INFO_REQUESTED  // ขอข้อมูลเพิ่มเติม
+  APPROVED        // ผ่านการพิจารณา
+  REJECTED        // ไม่ผ่านการพิจารณา
+  PO_ISSUED       // ออกใบ PO แล้ว
+  ON_TRIAL        // ยังไม่ผ่านการทดลองขาย (3 เดือน)
+  TRIAL_PASSED    // ผ่านการทดลองขาย
+}
+
+// ประวัติการเปลี่ยนสถานะสินค้า (Status History with Audit Trail)
+model ProposalStatusHistory {
+  id                Int      @id @default(autoincrement())
+  proposalId        Int
+  fromStatus        ProposalStatus? // สถานะเดิม (null สำหรับ record แรก)
+  toStatus          ProposalStatus  // สถานะใหม่
+  comment           String?         // ความเห็น/หมายเหตุจาก Purchasing Officer
+  changedById       Int             // Admin ที่เปลี่ยนสถานะ
+  changedAt         DateTime @default(now())
+
+  // ความสัมพันธ์
+  proposal          PartnerProduct @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  changedBy         Admin @relation("StatusChanger", fields: [changedById], references: [id])
+
+  @@index([proposalId])
+  @@index([changedAt])
+  @@map("proposal_status_history")
+}
+
+// ตั้งค่าระบบ (System Settings)
+model SystemSetting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique // เช่น "partner_terms", "partner_video_url"
+  value     String   @db.Text // เนื้อหา (อาจเป็น JSON)
+  updatedAt DateTime @updatedAt
+  updatedBy Int?     // Admin ที่อัพเดทล่าสุด
+
+  @@map("system_settings")
+}
+
+// ========================================
+// Add relations back to Admin model
+// (defined here after Partner models exist)
+// ========================================
+// Note: Admin model relations are defined above,
+// but these relations are needed for Prisma to understand the connections:
+// - reviewedProposals: PartnerProduct[] @relation("ProductReviewer")
+// - statusChanges: ProposalStatusHistory[] @relation("StatusChanger")

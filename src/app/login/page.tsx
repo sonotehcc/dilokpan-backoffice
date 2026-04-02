@@ -30,9 +30,9 @@ export default function AdminLogin() {
     });
     
     try {
-      const success = await login(username, password);
-      
-      if (success) {
+      const result = await login(username, password);
+
+      if (result.success) {
         toast.success('เข้าสู่ระบบสำเร็จ! กำลังพาไปยัง Dashboard...', {
           icon: '🎉',
           id: loadingToast,

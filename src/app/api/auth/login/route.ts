@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
         username: admin.username,
         name: admin.name,
         role: admin.role,
+        userType: 'ADMIN',
       },
       JWT_SECRET,
       { expiresIn: "24h" }

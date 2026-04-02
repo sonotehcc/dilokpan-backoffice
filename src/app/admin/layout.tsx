@@ -15,6 +15,7 @@ import {
   CubeIcon,
   BellIcon,
   ArchiveBoxIcon,
+  Cog6ToothIcon,
 } from "@heroicons/react/24/outline";
 import { Role } from "@prisma/client";
 
@@ -64,6 +65,13 @@ export default function AdminLayout({
         "manage_categories",
         "manage_products",
         "manage_jobs",
+        "manage_inventory",
+      ],
+      PURCHASING_OFFICER: [
+        "view_dashboard",
+        "manage_inventory",
+        "view_partners",
+        "review_proposals",
       ],
       JOB_MANAGER: [
         "view_dashboard",
@@ -73,62 +81,37 @@ export default function AdminLayout({
     return permissions[admin.role]?.includes(permission) || false;
   };
 
-  const menuItems = [
+  const menuGroups = [
     {
-      href: "/admin/dashboard",
-      label: "Dashboard",
-      icon: HomeIcon,
-      permission: "view_dashboard",
-      emoji: "🏠",
+      label: "ภาพรวม",
+      items: [
+        { href: "/admin/dashboard", label: "Dashboard", icon: HomeIcon, permission: "view_dashboard", emoji: "🏠" },
+      ],
     },
     {
-      href: "/admin/inventory",
-      label: "คลังสินค้า",
-      icon: ArchiveBoxIcon,
-      permission: "manage_products",
-      emoji: "🏪",
+      label: "สินค้าและคลัง",
+      items: [
+        { href: "/admin/inventory", label: "คลังสินค้า", icon: ArchiveBoxIcon, permission: "manage_inventory", emoji: "🏪" },
+        { href: "/admin/products", label: "สินค้า", icon: CubeIcon, permission: "manage_products", emoji: "📦" },
+        { href: "/admin/simple-products", label: "สินค้าภายใน", icon: CubeIcon, permission: "manage_products", emoji: "📦" },
+        { href: "/admin/categories", label: "ประเภทสินค้า", icon: TagIcon, permission: "manage_categories", emoji: "🏷️" },
+      ],
     },
     {
-      href: "/admin/jobs",
-      label: "จัดการงาน",
-      icon: UserGroupIcon,
-      permission: "manage_jobs",
-      emoji: "💼",
+      label: "คู่ค้า",
+      items: [
+        { href: "/admin/partners", label: "บริษัทคู่ค้า", icon: BuildingOfficeIcon, permission: "view_partners", emoji: "🤝" },
+        { href: "/admin/proposals", label: "สินค้าจากคู่ค้า", icon: CubeIcon, permission: "review_proposals", emoji: "📋" },
+        { href: "/admin/settings", label: "ตั้งค่าคู่ค้า", icon: Cog6ToothIcon, permission: "manage_settings", emoji: "⚙️" },
+      ],
     },
     {
-      href: "/admin/admins",
-      label: "ผู้ดูแลระบบ",
-      icon: UsersIcon,
-      permission: "manage_admins",
-      emoji: "👥",
-    },
-    {
-      href: "/admin/departments",
-      label: "แผนก",
-      icon: BuildingOfficeIcon,
-      permission: "manage_departments",
-      emoji: "🏢",
-    },
-    {
-      href: "/admin/categories",
-      label: "ประเภทสินค้า",
-      icon: TagIcon,
-      permission: "manage_categories",
-      emoji: "🏷️",
-    },
-    {
-      href: "/admin/products",
-      label: "สินค้า",
-      icon: CubeIcon,
-      permission: "manage_products",
-      emoji: "📦",
-    },
-    {
-      href: "/admin/simple-products",
-      label: "สินค้าภายใน",
-      icon: CubeIcon,
-      permission: "manage_products",
-      emoji: "📦",
+      label: "องค์กร",
+      items: [
+        { href: "/admin/jobs", label: "จัดการงาน", icon: UserGroupIcon, permission: "manage_jobs", emoji: "💼" },
+        { href: "/admin/departments", label: "แผนก", icon: BuildingOfficeIcon, permission: "manage_departments", emoji: "🏢" },
+        { href: "/admin/admins", label: "ผู้ดูแลระบบ", icon: UsersIcon, permission: "manage_admins", emoji: "👥" },
+      ],
     },
   ];
 
@@ -217,53 +200,55 @@ export default function AdminLayout({
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-4 space-y-2">
-          {menuItems.map((item) => {
-            if (!hasPermission(item.permission)) {
-              return null;
-            }
-
-            const isActive = isActivePath(item.href);
+        <nav className="flex-1 p-4 space-y-4">
+          {menuGroups.map((group) => {
+            const visibleItems = group.items.filter((item) => hasPermission(item.permission));
+            if (visibleItems.length === 0) return null;
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`
-                  group relative flex items-center gap-4 px-4 py-3.5 rounded-2xl
-                  font-medium transition-all duration-200 overflow-hidden
-                  ${
-                    isActive
-                      ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/25"
-                      : "text-gray-700 hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 hover:text-indigo-700"
-                  }
-                `}
-                onClick={() => setSidebarOpen(false)}
-              >
-                {isActive && (
-                  <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 to-purple-700 opacity-90"></div>
-                )}
-
-                <div
-                  className={`
-                  relative flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200
-                  ${
-                    isActive
-                      ? "bg-white/20 backdrop-blur-sm text-white"
-                      : "bg-gray-100 group-hover:bg-indigo-100 text-gray-600 group-hover:text-indigo-600"
-                  }
-                `}
-                >
-                  <span className="text-lg">{item.emoji}</span>
+              <div key={group.label}>
+                <p className="px-4 mb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">{group.label}</p>
+                <div className="space-y-1">
+                  {visibleItems.map((item) => {
+                    const isActive = isActivePath(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`
+                          group relative flex items-center gap-4 px-4 py-3.5 rounded-2xl
+                          font-medium transition-all duration-200 overflow-hidden
+                          ${
+                            isActive
+                              ? "bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-500/25"
+                              : "text-gray-700 hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 hover:text-indigo-700"
+                          }
+                        `}
+                        onClick={() => setSidebarOpen(false)}
+                      >
+                        {isActive && (
+                          <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 to-purple-700 opacity-90"></div>
+                        )}
+                        <div
+                          className={`
+                            relative flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-200
+                            ${
+                              isActive
+                                ? "bg-white/20 backdrop-blur-sm text-white"
+                                : "bg-gray-100 group-hover:bg-indigo-100 text-gray-600 group-hover:text-indigo-600"
+                            }
+                          `}
+                        >
+                          <span className="text-lg">{item.emoji}</span>
+                        </div>
+                        <span className="relative text-sm font-semibold">{item.label}</span>
+                        {isActive && (
+                          <div className="absolute right-4 w-2 h-2 bg-white rounded-full animate-pulse"></div>
+                        )}
+                      </Link>
+                    );
+                  })}
                 </div>
-
-                <span className="relative text-sm font-semibold">
-                  {item.label}
-                </span>
-
-                {isActive && (
-                  <div className="absolute right-4 w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                )}
-              </Link>
+              </div>
             );
           })}
 

@@ -113,7 +113,7 @@ export default function InventoryDetailPage() {
 
   if (loading) {
     return (
-      <ProtectedRoute permission="manage_products">
+      <ProtectedRoute permission="manage_inventory">
         <div className="container mx-auto px-4 py-8">
           <div className="text-center py-8">กำลังโหลด...</div>
         </div>
@@ -123,7 +123,7 @@ export default function InventoryDetailPage() {
 
   if (!data) {
     return (
-      <ProtectedRoute permission="manage_products">
+      <ProtectedRoute permission="manage_inventory">
         <div className="container mx-auto px-4 py-8">
           <div className="text-center py-8 text-gray-500">ไม่พบข้อมูล</div>
         </div>
@@ -132,7 +132,7 @@ export default function InventoryDetailPage() {
   }
 
   return (
-    <ProtectedRoute permission="manage_products">
+    <ProtectedRoute permission="manage_inventory">
       <div className="container mx-auto px-4 py-4 md:py-8">
         {/* Header */}
         <div className="mb-4">

@@ -45,6 +45,9 @@ export const ALLOWED_FILE_TYPES = {
   'employee-profiles': ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
   'documents': ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
   'images': ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'],
+  'videos': ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo'],
+  'partner-media': ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'],
+  'partner-products': ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
   'attachments': ['*'], // Allow all file types
 } as const;
 
@@ -53,6 +56,9 @@ export const MAX_FILE_SIZES = {
   'employee-profiles': 5 * 1024 * 1024, // 5MB
   'documents': 10 * 1024 * 1024, // 10MB
   'images': 5 * 1024 * 1024, // 5MB
+  'videos': 500 * 1024 * 1024, // 500MB
+  'partner-media': 500 * 1024 * 1024, // 500MB (for videos)
+  'partner-products': 5 * 1024 * 1024, // 5MB (images only)
   'attachments': 20 * 1024 * 1024, // 20MB
 } as const;
 

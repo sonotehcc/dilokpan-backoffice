@@ -103,7 +103,7 @@ export default function LocationInventoryPage() {
   }));
 
   return (
-    <ProtectedRoute permission="manage_products">
+    <ProtectedRoute permission="manage_inventory">
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-4">

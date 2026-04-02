@@ -395,7 +395,7 @@ export default function InventoryPage() {
   }));
 
   return (
-    <ProtectedRoute permission="manage_products">
+    <ProtectedRoute permission="manage_inventory">
       <div className="container mx-auto px-4 py-8">
         <div className="mb-6">
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">

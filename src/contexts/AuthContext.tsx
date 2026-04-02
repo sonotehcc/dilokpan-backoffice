@@ -2,77 +2,147 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
-interface Admin {
+// User type ที่รองรับทั้ง Admin และ Partner
+export type UserType = 'ADMIN' | 'PARTNER';
+
+export interface User {
   id: number;
   name: string;
   username: string;
   role: string;
+  userType: UserType;
 }
 
 interface AuthContextType {
-  admin: Admin | null;
-  login: (username: string, password: string) => Promise<boolean>;
+  user: User | null;
+  login: (username: string, password: string, userType?: UserType) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   loading: boolean;
+  isAdmin: () => boolean;
+  isPartner: () => boolean;
+  // Backward compatibility
+  admin: User | null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Token key based on user type
+const getTokenKey = (userType: UserType): string => {
+  return userType === 'ADMIN' ? 'admin_token' : 'partner_token';
+};
+
+// Auto-detect token from localStorage
+const detectExistingToken = (): { token: string; userType: UserType } | null => {
+  const adminToken = localStorage.getItem('admin_token');
+  if (adminToken) {
+    return { token: adminToken, userType: 'ADMIN' };
+  }
+
+  const partnerToken = localStorage.getItem('partner_token');
+  if (partnerToken) {
+    return { token: partnerToken, userType: 'PARTNER' };
+  }
+
+  return null;
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [admin, setAdmin] = useState<Admin | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Check for existing token on mount
-    const token = localStorage.getItem('admin_token');
-    if (token) {
+    const existingAuth = detectExistingToken();
+
+    if (existingAuth) {
       try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
+        const payload = JSON.parse(atob(existingAuth.token.split('.')[1]));
         if (payload.exp * 1000 > Date.now()) {
-          setAdmin({
+          setUser({
             id: payload.id,
             name: payload.name,
             username: payload.username,
-            role: payload.role
+            role: payload.role,
+            userType: payload.userType || existingAuth.userType, // Fallback to detected type
           });
         } else {
-          localStorage.removeItem('admin_token');
+          // Token expired
+          localStorage.removeItem(getTokenKey(existingAuth.userType));
         }
       } catch (error) {
-        localStorage.removeItem('admin_token');
+        console.error('Error parsing token:', error);
+        localStorage.removeItem(getTokenKey(existingAuth.userType));
       }
     }
     setLoading(false);
   }, []);
 
-  const login = async (username: string, password: string): Promise<boolean> => {
+  const login = async (
+    username: string,
+    password: string,
+    userType: UserType = 'ADMIN'
+  ): Promise<{ success: boolean; message?: string }> => {
     try {
-      const response = await fetch('/api/auth/login', {
+      // Determine API endpoint based on user type
+      const endpoint = userType === 'ADMIN' ? '/api/auth/login' : '/api/partner/login';
+
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
 
+      const data = await response.json();
+
       if (response.ok) {
-        const data = await response.json();
-        localStorage.setItem('admin_token', data.token);
-        setAdmin(data.admin);
-        return true;
+        const tokenKey = getTokenKey(userType);
+
+        localStorage.setItem(tokenKey, data.token);
+
+        // Set user data
+        const userData = userType === 'ADMIN' ? data.admin : data.partner;
+        setUser({
+          id: userData.id,
+          name: userData.name || userData.companyName, // Partner uses companyName
+          username: userData.username || userData.phone, // Partner uses phone
+          role: userData.role || 'PARTNER',
+          userType,
+        });
+
+        return { success: true };
       }
-      return false;
+      return { success: false, message: data.message };
     } catch (error) {
       console.error('Login error:', error);
-      return false;
+      return { success: false };
     }
   };
 
   const logout = () => {
+    // Remove both tokens (just in case)
     localStorage.removeItem('admin_token');
-    setAdmin(null);
+    localStorage.removeItem('partner_token');
+    setUser(null);
+  };
+
+  const isAdmin = (): boolean => {
+    return user?.userType === 'ADMIN';
+  };
+
+  const isPartner = (): boolean => {
+    return user?.userType === 'PARTNER';
   };
 
   return (
-    <AuthContext.Provider value={{ admin, login, logout, loading }}>
+    <AuthContext.Provider value={{
+      user,
+      login,
+      logout,
+      loading,
+      isAdmin,
+      isPartner,
+      admin: user, // Backward compatibility
+    }}>
       {children}
     </AuthContext.Provider>
   );
