@@ -1,10 +1,21 @@
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import ProposalCard from '@/components/partner/ProposalCard';
 import { ProposalStatus } from '@prisma/client';
 import { PROPOSAL_STATUS_LABELS } from '@/lib/constants';
-import { MagnifyingGlassIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, ChevronLeftIcon, ChevronRightIcon, ArrowUpTrayIcon, ArrowDownTrayIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline';
+import toast from 'react-hot-toast';
+
+interface ImportModalState {
+  open: boolean;
+  file: File | null;
+  uploading: boolean;
+  progress: number;
+  progressMsg: string;
+  result: { created: number; skipped: number; errors: string[] } | null;
+  error: string | null;
+}
 
 const ORDER_BY_OPTIONS = [
   { value: 'submittedAt', label: 'วันที่ส่ง' },
@@ -18,6 +29,10 @@ const LIMIT_OPTIONS = [10, 20, 50];
 export default function ProposalsPage() {
   const [proposals, setProposals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importModal, setImportModal] = useState<ImportModalState>({
+    open: false, file: null, uploading: false, progress: 0, progressMsg: '', result: null, error: null,
+  });
   const [statusFilter, setStatusFilter] = useState<ProposalStatus | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -79,6 +94,105 @@ export default function ProposalsPage() {
     setPage(1);
   }, [statusFilter, search, orderBy, orderDir, limit]);
 
+  const handleExport = async () => {
+    const toastId = toast.loading('กำลังส่งออก Excel...');
+    try {
+      const token = localStorage.getItem('partner_token');
+      const params = new URLSearchParams();
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      const response = await fetch(`/api/partner/proposals/excel/export?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('Export failed');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `my_proposals_${new Date().toISOString().split('T')[0]}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('ส่งออก Excel สำเร็จ', { id: toastId });
+    } catch {
+      toast.error('เกิดข้อผิดพลาดในการส่งออก', { id: toastId });
+    }
+  };
+
+  const handleTemplateDownload = async () => {
+    try {
+      const token = localStorage.getItem('partner_token');
+      const response = await fetch('/api/partner/proposals/excel/template', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('Failed');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'proposal_import_template.xlsx';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('เกิดข้อผิดพลาดในการดาวน์โหลด template');
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (ext !== 'xlsx' && ext !== 'xls') {
+      toast.error('กรุณาเลือกไฟล์ .xlsx หรือ .xls เท่านั้น');
+      return;
+    }
+    setImportModal((prev) => ({ ...prev, file, error: null, result: null }));
+  };
+
+  const handleImport = async () => {
+    if (!importModal.file) return;
+    const token = localStorage.getItem('partner_token');
+    const sessionId = `import-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+
+    setImportModal((prev) => ({ ...prev, uploading: true, progress: 0, progressMsg: 'กำลังอัปโหลด...', error: null, result: null }));
+
+    // Start SSE progress listener
+    const evtSource = new EventSource(`/api/partner/proposals/excel/import-progress?sessionId=${sessionId}&token=${token}`);
+    evtSource.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      setImportModal((prev) => ({ ...prev, progress: data.progress, progressMsg: data.message }));
+      if (data.completed) evtSource.close();
+    };
+
+    try {
+      const formData = new FormData();
+      formData.append('file', importModal.file);
+      formData.append('sessionId', sessionId);
+
+      const response = await fetch('/api/partner/proposals/excel/import', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await response.json();
+      evtSource.close();
+
+      if (!response.ok) {
+        setImportModal((prev) => ({ ...prev, uploading: false, error: data.error || 'เกิดข้อผิดพลาด' }));
+        return;
+      }
+
+      setImportModal((prev) => ({
+        ...prev,
+        uploading: false,
+        progress: 100,
+        result: { created: data.created, skipped: data.skipped, errors: data.errors || [] },
+      }));
+      if (data.created > 0) fetchProposals();
+    } catch {
+      evtSource.close();
+      setImportModal((prev) => ({ ...prev, uploading: false, error: 'เกิดข้อผิดพลาดในการ Import' }));
+    }
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSearch(searchInput);
@@ -93,7 +207,146 @@ export default function ProposalsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-800">สินค้าของฉัน</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-3xl font-bold text-gray-800">สินค้าของฉัน</h1>
+        <div className="flex gap-2 flex-wrap">
+          <button
+            onClick={() => setImportModal((prev) => ({ ...prev, open: true, file: null, result: null, error: null }))}
+            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium text-sm"
+          >
+            <ArrowUpTrayIcon className="w-4 h-4" />
+            นำเข้า Excel
+          </button>
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+          >
+            <ArrowDownTrayIcon className="w-4 h-4" />
+            ส่งออก Excel
+          </button>
+          <a
+            href="/partner/proposals/new"
+            className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors font-medium text-sm"
+          >
+            + เพิ่มสินค้า
+          </a>
+        </div>
+      </div>
+
+      {/* Import Modal */}
+      {importModal.open && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg">
+            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-800">นำเข้าข้อมูลจาก Excel</h2>
+              <button
+                onClick={() => !importModal.uploading && setImportModal((prev) => ({ ...prev, open: false }))}
+                className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {/* Template download */}
+              <div className="bg-blue-50 rounded-lg p-3 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-blue-800">ดาวน์โหลด Template</p>
+                  <p className="text-xs text-blue-600">ใช้ไฟล์ template เพื่อกรอกข้อมูลให้ถูกต้อง</p>
+                </div>
+                <button
+                  onClick={handleTemplateDownload}
+                  className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
+                >
+                  <DocumentArrowDownIcon className="w-4 h-4" />
+                  ดาวน์โหลด
+                </button>
+              </div>
+
+              {/* Required columns info */}
+              <div className="bg-gray-50 rounded-lg p-3 text-xs text-gray-600 space-y-1">
+                <p className="font-medium text-gray-700 mb-1">คอลัมน์ที่ต้องมีในไฟล์ (ชื่อต้องตรงทุกตัวอักษร):</p>
+                <div className="flex flex-wrap gap-1">
+                  {['ชื่อสินค้า', 'หน่วย', 'ราคา', 'จำนวนต่อกล่อง', 'จำนวนขั้นต่ำต่อออเดอร์'].map((col) => (
+                    <span key={col} className="bg-red-100 text-red-700 px-2 py-0.5 rounded font-medium">* {col}</span>
+                  ))}
+                  {['บาร์โค้ด', 'โปรโมชั่น'].map((col) => (
+                    <span key={col} className="bg-gray-200 text-gray-600 px-2 py-0.5 rounded">{col}</span>
+                  ))}
+                </div>
+              </div>
+
+              {/* File picker */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">เลือกไฟล์ Excel (.xlsx, .xls)</label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={handleFileChange}
+                  disabled={importModal.uploading}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+                {importModal.file && (
+                  <p className="text-xs text-gray-500 mt-1">{importModal.file.name} ({(importModal.file.size / 1024).toFixed(1)} KB)</p>
+                )}
+              </div>
+
+              {/* Progress bar */}
+              {importModal.uploading && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs text-gray-600">
+                    <span>{importModal.progressMsg}</span>
+                    <span>{importModal.progress}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div
+                      className="bg-teal-500 h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${importModal.progress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Error */}
+              {importModal.error && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700">{importModal.error}</div>
+              )}
+
+              {/* Result */}
+              {importModal.result && (
+                <div className="bg-green-50 border border-green-200 rounded-lg p-3 space-y-1">
+                  <p className="text-sm font-medium text-green-800">Import สำเร็จ</p>
+                  <p className="text-sm text-green-700">สร้างใหม่: <span className="font-semibold">{importModal.result.created}</span> รายการ · ข้าม: <span className="font-semibold">{importModal.result.skipped}</span> รายการ</p>
+                  {importModal.result.errors.length > 0 && (
+                    <div className="mt-2 text-xs text-red-600 space-y-0.5 max-h-24 overflow-y-auto">
+                      {importModal.result.errors.map((e, i) => <p key={i}>{e}</p>)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 border-t border-gray-200 flex justify-end gap-3">
+              <button
+                onClick={() => !importModal.uploading && setImportModal((prev) => ({ ...prev, open: false }))}
+                disabled={importModal.uploading}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+              >
+                {importModal.result ? 'ปิด' : 'ยกเลิก'}
+              </button>
+              {!importModal.result && (
+                <button
+                  onClick={handleImport}
+                  disabled={!importModal.file || importModal.uploading}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {importModal.uploading ? 'กำลัง Import...' : 'Import'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Search */}
       <form onSubmit={handleSearchSubmit} className="bg-white rounded-xl shadow-md p-4">

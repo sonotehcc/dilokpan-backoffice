@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { PROPOSAL_STATUS_LABELS, PROPOSAL_STATUS_COLORS } from '@/lib/constants';
 import { ProposalStatus } from '@prisma/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 
 interface StatusModalState {
   open: boolean;
@@ -200,13 +201,47 @@ export default function AdminProposalsPage() {
     }
   };
 
+  const handleExport = async () => {
+    const toastId = toast.loading('กำลังส่งออก Excel...');
+    try {
+      const token = localStorage.getItem('admin_token');
+      const params = new URLSearchParams();
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      if (searchQuery) params.set('search', searchQuery);
+      const response = await fetch(`/api/admin/proposals/excel/export?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('Export failed');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const statusSuffix = statusFilter !== 'ALL' ? `_${statusFilter}` : '_ALL';
+      a.download = `proposals${statusSuffix}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('ส่งออก Excel สำเร็จ', { id: toastId });
+    } catch {
+      toast.error('เกิดข้อผิดพลาดในการส่งออก', { id: toastId });
+    }
+  };
+
   const filteredProposals = partnerFilter
     ? proposals.filter((p) => p.partner.companyName.toLowerCase().includes(partnerFilter.toLowerCase()))
     : proposals;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-800">สินค้าจากคู่ค้า</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-3xl font-bold text-gray-800">สินค้าจากคู่ค้า</h1>
+        <button
+          onClick={handleExport}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+        >
+          <ArrowDownTrayIcon className="w-4 h-4" />
+          ส่งออก Excel{statusFilter !== 'ALL' ? ` (${PROPOSAL_STATUS_LABELS[statusFilter as ProposalStatus]})` : ''}
+        </button>
+      </div>
 
       {/* Filters */}
       <div className="bg-white rounded-xl shadow-md p-4 space-y-4">
