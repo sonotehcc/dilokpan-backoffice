@@ -73,6 +73,9 @@ export default function AdminLayout({
         "view_partners",
         "review_proposals",
       ],
+      WAREHOUSE: [
+        "manage_issues",
+      ],
       JOB_MANAGER: [
         "view_dashboard",
       ],
@@ -111,6 +114,7 @@ export default function AdminLayout({
         { href: "/admin/jobs", label: "จัดการงาน", icon: UserGroupIcon, permission: "manage_jobs", emoji: "💼" },
         { href: "/admin/departments", label: "แผนก", icon: BuildingOfficeIcon, permission: "manage_departments", emoji: "🏢" },
         { href: "/admin/admins", label: "ผู้ดูแลระบบ", icon: UsersIcon, permission: "manage_admins", emoji: "👥" },
+        { href: "/admin/issues", label: "แจ้งปัญหา", icon: BellIcon, permission: "manage_issues", emoji: "🛠️" },
       ],
     },
   ];
@@ -132,6 +136,7 @@ export default function AdminLayout({
     const roleMap: Record<string, string> = {
       SUPER_ADMIN: "Super Admin",
       ADMIN: "Admin",
+      WAREHOUSE: "Warehouse",
       JOB_MANAGER: "Job Manager",
     };
     return roleMap[role] || role;

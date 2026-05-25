@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { Role } from "@prisma/client";
 import Input from "@/components/Input";
 import Button from "@/components/Button";
 import toast from 'react-hot-toast';
@@ -17,7 +18,11 @@ export default function AdminLogin() {
   // Redirect if already logged in
   useEffect(() => {
     if (!authLoading && admin) {
-      router.push("/admin/dashboard");
+      if (admin.role === Role.WAREHOUSE) {
+        router.push("/admin/issues");
+      } else {
+        router.push("/admin/dashboard");
+      }
     }
   }, [admin, authLoading, router]);
 

@@ -72,7 +72,7 @@ export async function PUT(
     }
 
     // Validate role
-    const validRoles = [Role.SUPER_ADMIN, Role.ADMIN];
+    const validRoles = [Role.SUPER_ADMIN, Role.ADMIN, Role.WAREHOUSE];
     if (!validRoles.includes(role)) {
       return NextResponse.json({ error: "Invalid role" }, { status: 400 });
     }

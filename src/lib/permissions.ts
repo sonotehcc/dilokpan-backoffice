@@ -35,6 +35,9 @@ export const PERMISSIONS = {
   CHANGE_PROPOSAL_STATUS: 'change_proposal_status',
   VIEW_PARTNERS: 'view_partners',
 
+  // Warehouse issue reporting
+  MANAGE_ISSUES: 'manage_issues',
+
   // Super Admin only
   MANAGE_SETTINGS: 'manage_settings',
 } as const;
@@ -63,6 +66,11 @@ const ROLE_PERMISSIONS: Record<string, Permission[]> = {
     PERMISSIONS.VIEW_PARTNERS,    // Read-only จะจำกัดที่ UI
     PERMISSIONS.REVIEW_PROPOSALS,
     PERMISSIONS.CHANGE_PROPOSAL_STATUS,
+  ],
+
+  // Warehouse user สำหรับแจ้งปัญหา
+  WAREHOUSE: [
+    PERMISSIONS.MANAGE_ISSUES,
   ],
 
   // Partner มีสิทธิ์เฉพาะของตัวเอง
@@ -152,6 +160,9 @@ export function canAccessRoute(
     if (route.startsWith('/admin/proposals')) {
       return hasPermission(user, PERMISSIONS.REVIEW_PROPOSALS);
     }
+    if (route.startsWith('/admin/issues')) {
+      return hasPermission(user, PERMISSIONS.MANAGE_ISSUES);
+    }
     if (route.startsWith('/admin/settings')) {
       return hasPermission(user, PERMISSIONS.MANAGE_SETTINGS);
     }
@@ -176,6 +187,7 @@ export function getRoleLabel(role: UserRole): string {
     SUPER_ADMIN: 'ผู้ดูแลระบบสูงสุด',
     ADMIN: 'ผู้ดูแลระบบ',
     PURCHASING_OFFICER: 'เจ้าหน้าที่จัดซื้อ',
+    WAREHOUSE: 'พนักงานโกดัง',
     PARTNER: 'คู่ค้า',
   };
 

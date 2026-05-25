@@ -284,6 +284,7 @@ enum Role {
   SUPER_ADMIN
   ADMIN
   PURCHASING_OFFICER
+  WAREHOUSE
 }
 
 enum Status {
@@ -437,6 +438,20 @@ model ProposalStatusHistory {
   @@index([proposalId])
   @@index([changedAt])
   @@map("proposal_status_history")
+}
+
+// รายงานปัญหาจากพนักงาน
+model IssueReport {
+  id          Int      @id @default(autoincrement())
+  bannerImage String?
+  name        String?
+  phone       String?
+  department  String?
+  description String   @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("issue_reports")
 }
 
 // ตั้งค่าระบบ (System Settings)
