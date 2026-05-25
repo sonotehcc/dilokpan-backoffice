@@ -92,7 +92,7 @@ export default function AdminIssuesPage() {
 
     try {
       const formData = new FormData();
-      formData.append("bannerImage", bannerFile);
+      if (bannerFile) formData.append("bannerImage", bannerFile);
       formData.append("description", description.trim());
       if (name.trim()) formData.append("name", name.trim());
       if (phone.trim()) formData.append("phone", phone.trim());
