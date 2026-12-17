@@ -1383,7 +1383,11 @@ export default function SearchPage() {
   useEffect(() => {
     fetchProductTypes();
     fetchCategories();
-    fetchProducts();
+    // รองรับลิงก์ค้นหาจากภายนอก เช่น https://dilokphan.com/?search=8889247201713
+    const initialSearch =
+      new URLSearchParams(window.location.search).get("search")?.trim() || "";
+    if (initialSearch) setSearchTerm(initialSearch);
+    fetchProducts(1, initialSearch);
   }, [fetchProductTypes, fetchCategories, fetchProducts]);
 
   return (
