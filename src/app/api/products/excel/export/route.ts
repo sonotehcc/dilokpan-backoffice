@@ -139,9 +139,22 @@ export async function GET(request: NextRequest) {
 
     const products = allProducts;
 
+    // URL หน้าสินค้าบนหน้าร้าน จาก template ใน env เช่น https://example.com/products/{slug}
+    const urlTemplate = process.env.STOREFRONT_PRODUCT_URL_TEMPLATE || '';
+    const buildProductUrl = (product: any, encode: boolean) => {
+      if (!urlTemplate) return '';
+      const enc = (v: unknown) => (encode ? encodeURIComponent(String(v)) : String(v));
+      return urlTemplate
+        .replace(/\{slug\}/g, enc(product.slug))
+        .replace(/\{id\}/g, enc(product.id))
+        .replace(/\{code\}/g, enc(product.code));
+    };
+
     // Transform data for Excel
     const excelData = products.map((product) => ({
       'รหัสสินค้า': product.code,
+      'Slug (URL)': product.slug,
+      'URL': buildProductUrl(product, false),
       'ชื่อสินค้า': product.name,
       'คำอธิบาย': product.description || '',
       'ราคาปกติ': Number(product.price),
@@ -167,6 +180,8 @@ export async function GET(request: NextRequest) {
     // Set column widths
     const colWidths = [
       { wch: 15 }, // รหัสสินค้า
+      { wch: 40 }, // Slug (URL)
+      { wch: 60 }, // URL
       { wch: 30 }, // ชื่อสินค้า
       { wch: 40 }, // คำอธิบาย
       { wch: 12 }, // ราคาปกติ
@@ -185,6 +200,15 @@ export async function GET(request: NextRequest) {
       // { wch: 12 }, // วันที่อัปเดต
     ];
     worksheet['!cols'] = colWidths;
+
+    // ทำให้คอลัมน์ URL (คอลัมน์ C) คลิกเปิดได้ ตัวอักษรที่แสดงยังเป็นภาษาไทยอ่านง่าย
+    // ส่วนลิงก์จริงเข้ารหัสไว้ให้เปิดได้ทุกโปรแกรม
+    if (urlTemplate) {
+      products.forEach((product, i) => {
+        const cell = worksheet[XLSX.utils.encode_cell({ r: i + 1, c: 2 })];
+        if (cell) cell.l = { Target: buildProductUrl(product, true) };
+      });
+    }
 
     XLSX.utils.book_append_sheet(workbook, worksheet, 'สินค้า');
 
